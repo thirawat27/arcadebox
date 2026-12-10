@@ -79,7 +79,7 @@ SUB TitleScene
         IF sceneAge MOD 4 = 0 THEN Burst item(i).x - 8 * SIN(item(i).turn / 57.2958), item(i).y + 8 * COS(item(i).turn / 57.2958), GameColor("orange"), 1
     NEXT
     CenterText 124, "2D games in plain BASIC", GameColor("white")
-    CenterText 138, "สร้างเกม 2 มิติด้วยภาษา BASIC", GameColor("yellow"), 1.5
+    CenterText 138, "Sprites, worlds, sounds, effects", GameColor("yellow")
     IF sceneAge MOD 60 < 42 THEN CenterText 172, "LEFT / RIGHT: CHANGE THE SCENE", GameColor("silver")
 END SUB
 
