@@ -39,8 +39,11 @@ SYSTEM
 ## ติดตั้ง
 
 ```sh
-qbit install ./arcadebox        # จากสำเนาของ repo นี้
+qbit install arcadebox          # จากทะเบียนกลาง
+qbit install ./arcadebox        # หรือจากสำเนาของ repo นี้
 ```
+
+`qbit update arcadebox` อัปเดตเป็นรุ่นใหม่ ดูแพ็กเกจอื่นได้ที่ [ทะเบียนของ qbit](https://github.com/thirawat27/qbit-registry)
 
 ## Showcase
 

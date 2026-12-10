@@ -41,8 +41,12 @@ is scaled by itself (F11 is the full screen).
 ## Install
 
 ```sh
-qbit install ./arcadebox        # from a copy of this repository
+qbit install arcadebox          # from the registry
+qbit install ./arcadebox        # or from a copy of this repository
 ```
+
+`qbit update arcadebox` gets a newer version. More packages:
+[qbit registry](https://github.com/thirawat27/qbit-registry).
 
 ## Showcase
 
