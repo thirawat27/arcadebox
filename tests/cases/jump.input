@@ -1,0 +1,8 @@
+waitfile arcadebox_jump.ready
+keydown space
+wait 700
+keyup space
+wait 300
+key space
+wait 900
+close

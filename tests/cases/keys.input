@@ -1,0 +1,27 @@
+waitfile arcadebox_keys.ready
+key b
+wait 150
+keydown left
+wait 150
+keyup left
+wait 150
+keydown a
+wait 150
+keyup a
+wait 150
+key space
+wait 150
+key g
+wait 150
+pad 0 9 1
+wait 1300
+pad 0 9 0
+wait 150
+pad 0 16 1
+wait 150
+pad 0 16 0
+wait 150
+mousemove 60 40
+click 1
+wait 200
+close

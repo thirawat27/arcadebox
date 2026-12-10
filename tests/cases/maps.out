@@ -1,0 +1,19 @@
+size 128 64 walls 62
+start 12 12
+left wall 10-1 0
+right wall 38 1
+ceiling 10-1
+ledge 22-1
+through the ledge 14 0
+floor 38-1
+stands 38-1
+way 84 28 Z-1
+no way 84 28
+a wall less 12 52
+coin-1 0-1 0 0
+camera 60 0
+corner 0 0
+far corner 64 16
+outside [] []
+cleared 0
+level 2 16 8

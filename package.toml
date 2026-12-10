@@ -1,0 +1,13 @@
+[package]
+name = "arcadebox"
+version = "0.1.0"
+description = "2D games as plain BASIC statements: sprites, animation, maps, a camera, keys and game controllers, sounds and saved scores"
+license = "MIT"
+repository = "https://github.com/thirawat27/arcadebox"
+homepage = "https://github.com/thirawat27/arcadebox"
+keywords = ["game", "sprites", "tilemap", "2d"]
+qbnex = ">=2.3.2"
+abi = 1
+
+[modules]
+arcadebox = "bas/arcadebox.bas"
