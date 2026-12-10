@@ -14,6 +14,7 @@ a second.
 - [Text and shapes](#text-and-shapes)
 - [Effects](#effects)
 - [Sounds](#sounds)
+- [Songs](#songs)
 - [Saved values](#saved-values)
 - [Colours](#colours)
 
@@ -191,9 +192,50 @@ They are in the world, and go on by themselves.
 | | |
 |---|---|
 | `GameSound sound$, [volume]` | `coin` `jump` `shoot` `hit` `boom` `power` `lose` `click` `step` need no file; otherwise a WAV, OGG, MP3 or FLAC file |
-| `GameMusic file$, [volume]` | plays it again and again. The same file again goes on |
-| `GameMusicOff` | |
+| `GameMusic file$, [volume]` | plays it again and again, instead of the music that plays. The same file again goes on |
+| `GameMusicOff` | stops the music, a file or a song |
 | `GameVolume volume` | of everything, from 0 to 1 |
+
+## Songs
+
+Music written as notes, without a file. A song has a name and one or more tracks that play
+together.
+
+| | |
+|---|---|
+| `SongTrack name$, wave$, notes$, [volume]` | adds a track to the song. `wave$` is `square`, `pulse` (thinner), `triangle` (for a bass), `sine` (soft), `noise` or `drums`; `volume` is from 0 to 1 |
+| `GameSong name$, [tempo], [volume], [again]` | plays it as the music, `tempo` beats a minute (120), at `volume` .6, again and again; `again` 0 plays it once. The same song again goes on |
+| `SongClear name$` | takes its tracks away, to write it anew |
+
+`GameMusicOff` stops it, `GameVolume` counts for it, and `GameSound` plays over it. There is one
+music at a time: `GameSong` ends the file of `GameMusic`, and the other way round.
+
+The notes:
+
+| | |
+|---|---|
+| `C4` `F#4` `Bb3` | a note from `C` to `B`, with `#` or `b`, and its octave from 0 to 8. `C4` is the middle C of a piano |
+| `E` | without a number: the octave of the note before, 4 at the start |
+| `-` | the note before goes on |
+| `.` | a silence |
+| `k` `s` `h` | bass drum, snare drum, hi-hat, in a track of any wave |
+| `C4:2` `.:4` `k:.5` | a length, up to 64 |
+
+Each of them is half a beat long, or that many times as long with a number after a colon. Spaces, commas
+and `|` are only for the eye. What cannot be read is a silence, and a wave that is not known is
+`square`. A track that is shorter than the others starts again until they end: one bar of drums
+is enough for a song.
+
+```basic
+SongTrack "boss", "square", "A4 A C5 A4 D5 - C5 A4"
+SongTrack "boss", "triangle", "A2 - A3 -"
+SongTrack "boss", "drums", "k h s h"
+GameSong "boss", 170
+```
+
+A song is worked out when it first plays at a tempo, which takes a small part of a second, and
+the system plays it from then on: a slow frame does not disturb it. There may be 32 songs with
+128 tracks in all, and a song may be five minutes long.
 
 ## Saved values
 

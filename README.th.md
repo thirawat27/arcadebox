@@ -1,7 +1,7 @@
 # arcadebox
 
 ทำเกม 2 มิติด้วยคำสั่ง BASIC ธรรมดาของ [QBNex](https://github.com/thirawat27/QBNex) มีทั้งสไปรต์ แอนิเมชัน
-แผนที่แบบช่อง กล้อง ปุ่มกดและจอยเกม เสียง เอฟเฟกต์ และการเก็บคะแนน เขียนด้วยภาษา QBNex ล้วน ไฟล์เดียว
+แผนที่แบบช่อง กล้อง ปุ่มกดและจอยเกม เสียง เพลง เอฟเฟกต์ และการเก็บคะแนน เขียนด้วยภาษา QBNex ล้วน ไฟล์เดียว
 ไม่มีไลบรารีภายนอก ใช้ได้เหมือนกันบน Windows, Linux และ macOS
 
 [English](README.md)
@@ -101,6 +101,7 @@ qb run examples/showcase.bas
 | `KeyHeld("left")` · `KeyPressed("fire")` · `MousePressed` | ปุ่มและเมาส์ |
 | `GameText 4, 4, "คะแนน"` · `CenterText 60, "พร้อม"` | เขียนภาษาไทยได้ตรง ๆ |
 | `GameSound "jump"` · `GameMusic "song.ogg"` | เสียงและเพลง |
+| `SongTrack "level", "square", "C4 E4 G4 C5"` · `GameSong "level", 120` | เพลงที่เขียนเป็นโน้ต |
 | `Burst x, y, GameColor("red")` · `PopText x, y, "+10"` | ประกายและข้อความลอย |
 | `GameSave "best", score` · `best = GameLoad("best")` | เก็บไว้ใช้ครั้งหน้า |
 
@@ -115,6 +116,20 @@ IF i THEN shot(i).Place ship.x, ship.y, "shot": shot(i).vy = -5
 FlySprites shot()                                         ' เคลื่อนทุกตัว ออกนอกจอแล้วหายไป
 DrawSprites shot()
 ```
+
+### เพลงที่ไม่ต้องใช้ไฟล์
+
+```basic
+SongTrack "level", "square", "E5 . G5 . C6 - B5 G5 | A5 - F5 - D5 - . ."
+SongTrack "level", "triangle", "C3 - G3 - C3 - G3 - | F3 - C4 - D3 - A3 -"
+SongTrack "level", "drums", "k . h . s . h ."      ' แทร็กที่สั้นกว่าจะเล่นซ้ำเอง
+
+GameSong "level", 130                              ' 130 จังหวะต่อนาที เล่นวนไปเรื่อย ๆ
+```
+
+โน้ตหนึ่งตัวยาวครึ่งจังหวะ `-` คือลากเสียงต่อ และ `.` คือเงียบ เสียงจาก `GameSound` เล่นทับเพลงได้
+และถึงเกมจะช้าลง เพลงก็ไม่สะดุด อ่านวิธีเขียนทั้งหมดได้ใน[คู่มือคำสั่ง](docs/reference.md#songs)
+และฟังสามเพลงได้จาก [`examples/songs.bas`](examples/songs.bas)
 
 ### เล่นสองคน
 
@@ -139,7 +154,7 @@ GameFont "pixel.ttf"                   ' ฟอนต์อื่นสำหร
 |---|---|
 | `bas/arcadebox.bas` | ตัวโมดูล ทุกคำสั่งมีคำอธิบายอยู่ในนั้น |
 | `docs/` | คู่มือคำสั่งและภาพ |
-| `examples/` | `hello`, `platform`, `shooter`, `maze` และ `showcase` (รวมทุกอย่าง) |
+| `examples/` | `hello`, `platform`, `shooter`, `maze`, `songs` และ `showcase` (รวมทุกอย่าง) |
 | `tests/cases/` | โปรแกรมทดสอบที่จำลองปุ่ม เมาส์ และจอย พร้อมผลที่ต้องได้ |
 
 ## สัญญาอนุญาต

@@ -2,7 +2,7 @@
 ' arcadebox ('$IMPORT:'arcadebox')
 '===============================================================================
 ' 2D games as plain statements: sprites, animation, maps, a camera, keys and game
-' controllers, sounds, particles and saved scores.
+' controllers, sounds, songs, particles and saved scores.
 '
 '   '$IMPORT:'arcadebox'
 '   Game "Catch", 160, 120
@@ -117,6 +117,12 @@ DIM SHARED arcgvPhase(1 TO 12) AS SINGLE, arcgvNoise(1 TO 12) AS SINGLE, arcgVoi
 DIM SHARED arcgSoundN AS LONG, arcgSoundFile(1 TO 64) AS STRING, arcgSoundAt(1 TO 64) AS LONG
 DIM SHARED arcgMusic AS LONG, arcgMusicFile AS STRING, arcgMusicLoud AS SINGLE
 arcgVolume = 1
+
+' songs: their tracks, and each as a sound from the first time it plays
+DIM SHARED arcgSongN AS LONG, arcgnName(1 TO 32) AS STRING, arcgnSound(1 TO 32) AS LONG, arcgnTempo(1 TO 32) AS SINGLE
+DIM SHARED arcgTrackN AS LONG, arcgkSong(1 TO 128) AS LONG, arcgkWave(1 TO 128) AS STRING, arcgkNotes(1 TO 128) AS STRING
+DIM SHARED arcgkLoud(1 TO 128) AS SINGLE, arcgSong AS LONG
+REDIM SHARED arcgMix(0) AS SINGLE
 
 '-------------------------------------------------------------------------------
 ' The window
@@ -1100,9 +1106,10 @@ SUB GameSound (sound AS STRING, OPTIONAL volume AS SINGLE = 1)
     END SELECT
 END SUB
 
-' Plays a sound file again and again as the music. The same file again goes on.
+' Plays a sound file again and again as the music, instead of the one that plays. The
+' same file again goes on.
 SUB GameMusic (file AS STRING, OPTIONAL volume AS SINGLE = .6)
-    IF file = arcgMusicFile AND arcgMusic > 0 THEN
+    IF file = arcgMusicFile AND arcgMusic > 0 AND arcgSong = 0 THEN
         arcgMusicLoud = volume
         _SNDVOL arcgMusic, arcUnit!(volume * arcgVolume)
         EXIT SUB
@@ -1116,10 +1123,87 @@ SUB GameMusic (file AS STRING, OPTIONAL volume AS SINGLE = .6)
     _SNDLOOP arcgMusic
 END SUB
 
-' Stops the music.
+' Adds a track to a song, which needs no file. wave is square, pulse, triangle, sine,
+' noise or drums, and notes is a line such as "C4 E G C5 - . G4 .":
+'
+'   C4 F#4 Bb3    a note and its octave, 0 to 8; without one, that of the note before
+'   -             the note before goes on
+'   .             a silence
+'   k s h         bass drum, snare drum, hi-hat
+'   C4:2 .:4 k:.5 a length after a colon; without one it is 1, half a beat
+'
+' Spaces and | between them are only for the eye. What is none of these is a silence.
+' A track that is shorter than the others starts again until they end, so that one
+' bar of drums is enough.
+SUB SongTrack (name$, wave AS STRING, notes AS STRING, OPTIONAL volume AS SINGLE = 1)
+    DIM i AS LONG
+    IF arcgTrackN = 128 THEN EXIT SUB
+    i = arcSongAt&(name$)
+    IF i = 0 THEN
+        IF arcgSongN = 32 THEN EXIT SUB
+        arcgSongN = arcgSongN + 1: i = arcgSongN
+        arcgnName(i) = name$
+    END IF
+    arcDropSong i
+    arcgTrackN = arcgTrackN + 1
+    arcgkSong(arcgTrackN) = i: arcgkWave(arcgTrackN) = LCASE$(wave)
+    arcgkNotes(arcgTrackN) = notes: arcgkLoud(arcgTrackN) = arcUnit!(volume)
+END SUB
+
+' Takes all tracks of a song away, to write it anew.
+SUB SongClear (name$)
+    DIM i AS LONG, t AS LONG, n AS LONG
+    i = arcSongAt&(name$)
+    IF i = 0 THEN EXIT SUB
+    arcDropSong i
+    FOR t = 1 TO arcgTrackN
+        IF arcgkSong(t) <> i THEN
+            n = n + 1
+            arcgkSong(n) = arcgkSong(t): arcgkWave(n) = arcgkWave(t)
+            arcgkNotes(n) = arcgkNotes(t): arcgkLoud(n) = arcgkLoud(t)
+        END IF
+    NEXT
+    arcgTrackN = n
+END SUB
+
+' Plays a song as the music, tempo beats a minute, again and again or with again = 0
+' only once. The same song again goes on. It is worked out when it first plays at
+' this tempo and then plays by itself: a slow frame does not disturb it.
+SUB GameSong (name$, OPTIONAL tempo AS SINGLE = 120, OPTIONAL volume AS SINGLE = .6, OPTIONAL again AS LONG = -1)
+    DIM i AS LONG, beats AS SINGLE
+    beats = tempo
+    IF beats < 20 THEN beats = 20
+    IF beats > 600 THEN beats = 600
+    i = arcSongAt&(name$)
+    IF i > 0 AND i = arcgSong THEN
+        IF arcgnTempo(i) = beats AND _SNDPLAYING(arcgMusic) <> 0 THEN
+            arcgMusicLoud = volume
+            _SNDVOL arcgMusic, arcUnit!(volume * arcgVolume)
+            EXIT SUB
+        END IF
+    END IF
+    IF i > 0 THEN
+        IF arcgnSound(i) = 0 OR arcgnTempo(i) <> beats THEN
+            arcDropSong i
+            arcgnTempo(i) = beats
+            arcgnSound(i) = arcSongSound&(i, beats)
+        END IF
+    END IF
+    GameMusicOff
+    IF i = 0 THEN EXIT SUB
+    IF arcgnSound(i) < 1 THEN EXIT SUB
+    arcgSong = i: arcgMusic = arcgnSound(i): arcgMusicLoud = volume
+    _SNDVOL arcgMusic, arcUnit!(volume * arcgVolume)
+    IF again THEN _SNDLOOP arcgMusic ELSE _SNDPLAY arcgMusic
+END SUB
+
+' Stops the music, a file or a song.
 SUB GameMusicOff
-    IF arcgMusic > 0 THEN _SNDSTOP arcgMusic: _SNDCLOSE arcgMusic
-    arcgMusic = 0: arcgMusicFile = ""
+    IF arcgMusic > 0 THEN
+        _SNDSTOP arcgMusic
+        IF arcgSong = 0 THEN _SNDCLOSE arcgMusic
+    END IF
+    arcgMusic = 0: arcgMusicFile = "": arcgSong = 0
 END SUB
 
 ' How loud everything is, from 0 to 1.
@@ -1849,6 +1933,230 @@ SUB arcFeedSound
     NEXT
 END SUB
 
+'--- songs ---
+
+FUNCTION arcSongAt& (name$)
+    DIM i AS LONG
+    FOR i = 1 TO arcgSongN
+        IF arcgnName(i) = name$ THEN arcSongAt& = i: EXIT FUNCTION
+    NEXT
+END FUNCTION
+
+' Forgets the sound of a song that has changed.
+SUB arcDropSong (song AS LONG)
+    IF song = arcgSong THEN GameMusicOff
+    IF arcgnSound(song) > 0 THEN _SNDCLOSE arcgnSound(song)
+    arcgnSound(song) = 0
+END SUB
+
+' Reads what is at byte p of a line of notes and moves p behind it; 0 at the end.
+' what is 0 a silence, 1 a note, 2 the note before goes on, 3 a bass drum, 4 a snare
+' drum, 5 a hi-hat. key counts half tones, A4 is 69. octave is that of the note before.
+FUNCTION arcNextNote% (s AS STRING, p AS LONG, octave AS LONG, what AS LONG, key AS LONG, steps AS SINGLE)
+    DIM c AS LONG, v AS STRING
+    DO WHILE arcIsGap%(s, p)
+        p = p + 1
+    LOOP
+    IF p > LEN(s) THEN EXIT FUNCTION
+    arcNextNote% = -1
+    what = 0: steps = 1
+    c = arcSmall&(s, p)
+    p = p + 1
+    SELECT CASE c
+        CASE 97 TO 103 ' a to g
+            what = 1
+            key = INSTR("c d ef g a b", CHR$(c)) - 1
+            IF arcSmall&(s, p) = 35 THEN key = key + 1: p = p + 1
+            IF arcSmall&(s, p) = 98 THEN key = key - 1: p = p + 1
+            c = arcSmall&(s, p) - 48
+            IF c >= 0 AND c <= 9 THEN octave = c: p = p + 1
+            IF octave > 8 THEN octave = 8
+            key = key + 12 * (octave + 1)
+        CASE 45: what = 2 ' -
+        CASE 46 ' .
+        CASE 107: what = 3 ' k
+        CASE 115: what = 4 ' s
+        CASE 104: what = 5 ' h
+        CASE ELSE
+            DO UNTIL p > LEN(s) OR arcIsGap%(s, p)
+                p = p + 1
+            LOOP
+    END SELECT
+    IF arcSmall&(s, p) <> 58 THEN EXIT FUNCTION ' :
+    DO
+        p = p + 1
+        c = arcSmall&(s, p)
+        ' a point belongs to the number only before a digit: C4:2. ends in a silence
+        IF c = 46 THEN IF INSTR(v, ".") > 0 OR arcSmall&(s, p + 1) < 48 OR arcSmall&(s, p + 1) > 57 THEN EXIT DO
+        IF c <> 46 AND (c < 48 OR c > 57) THEN EXIT DO
+        IF LEN(v) < 9 THEN v = v + CHR$(c)
+    LOOP
+    IF VAL(v) > 0 THEN steps = VAL(v)
+    IF steps < .125 THEN steps = .125
+    IF steps > 64 THEN steps = 64
+END FUNCTION
+
+' The byte at p as a small letter; 0 behind the end.
+FUNCTION arcSmall& (s AS STRING, p AS LONG)
+    DIM c AS LONG
+    IF p > LEN(s) THEN EXIT FUNCTION
+    c = ASC(s, p)
+    IF c >= 65 AND c <= 90 THEN c = c + 32
+    arcSmall& = c
+END FUNCTION
+
+' Whether what is at p only parts the notes: spaces, | and commas.
+FUNCTION arcIsGap% (s AS STRING, p AS LONG)
+    DIM c AS LONG
+    IF p > LEN(s) THEN EXIT FUNCTION
+    c = ASC(s, p)
+    arcIsGap% = (c <= 32 OR c = 124 OR c = 44)
+END FUNCTION
+
+' How long a line of notes is, in half beats.
+FUNCTION arcTrackLong# (notes AS STRING)
+    DIM p AS LONG, octave AS LONG, what AS LONG, key AS LONG, steps AS SINGLE, total AS DOUBLE
+    p = 1
+    DO WHILE arcNextNote%(notes, p, octave, what, key, steps)
+        total = total + steps
+    LOOP
+    arcTrackLong# = total
+END FUNCTION
+
+' Works a song out in arcgMix, 44100 samples a second, and gives how many there are.
+' Five minutes are the most.
+FUNCTION arcMixSong& (song AS LONG, tempo AS SINGLE)
+    DIM t AS LONG, p AS LONG, n AS LONG, octave AS LONG, what AS LONG, key AS LONG, steps AS SINGLE
+    DIM total AS DOUBLE, at AS DOUBLE, half AS DOUBLE, now AS LONG, nowKey AS LONG, from AS LONG
+    FOR t = 1 TO arcgTrackN
+        IF arcgkSong(t) = song THEN
+            at = arcTrackLong#(arcgkNotes(t))
+            IF at > total THEN total = at
+        END IF
+    NEXT
+    half = 44100# * 30 / tempo
+    IF total * half > 13230000 THEN total = INT(13230000 / half)
+    n = CLNG(total * half)
+    arcMixSong& = n
+    IF n = 0 THEN EXIT FUNCTION
+    REDIM arcgMix(n) AS SINGLE
+    FOR t = 1 TO arcgTrackN
+        IF arcgkSong(t) = song THEN
+            IF arcTrackLong#(arcgkNotes(t)) > 0 THEN
+                p = 1: octave = 4: now = 0: from = 0: at = 0
+                DO WHILE at < total
+                    IF arcNextNote%(arcgkNotes(t), p, octave, what, key, steps) THEN
+                        IF what <> 2 THEN
+                            arcMixNote arcgkWave(t), now, nowKey, arcgkLoud(t), from, CLNG(at * half)
+                            now = what: nowKey = key: from = CLNG(at * half)
+                        END IF
+                        at = at + steps
+                    ELSE
+                        p = 1: octave = 4
+                    END IF
+                LOOP
+                arcMixNote arcgkWave(t), now, nowKey, arcgkLoud(t), from, n
+            END IF
+        END IF
+    NEXT
+END FUNCTION
+
+' Adds a note or a drum to arcgMix, from one sample up to another.
+SUB arcMixNote (wave AS STRING, what AS LONG, key AS LONG, loud AS SINGLE, from AS LONG, upTo AS LONG)
+    DIM i AS LONG, n AS LONG, shape AS LONG, bits AS LONG
+    DIM turn AS SINGLE, bend AS SINGLE, phase AS SINGLE, o AS SINGLE, v AS SINGLE, rest AS SINGLE, high AS SINGLE, fade AS SINGLE, hiss AS SINGLE
+    n = upTo - from
+    IF what = 0 OR n < 1 OR loud <= 0 THEN EXIT SUB
+    bend = 1
+    SELECT CASE what
+        CASE 1
+            turn = 440 * 2 ^ ((key - 69) / 12) / 44100
+            rest = .5: fade = .9999 ' it starts strong and stays at half
+            SELECT CASE wave
+                CASE "pulse": shape = 4: v = .24
+                CASE "triangle": shape = 3: v = .42
+                CASE "sine": shape = 2: v = .42
+                CASE "noise", "drums": shape = 1: v = .4: turn = turn * 8: rest = 0: fade = .9998
+                CASE ELSE: v = .2 ' square
+            END SELECT
+        CASE 3: shape = 2: v = .8: turn = 160 / 44100: bend = .9997: fade = .9997
+        CASE 4: shape = 1: v = .4: turn = 8000 / 44100: fade = .9996
+        CASE 5: shape = 1: v = .2: turn = 1: fade = .9985
+    END SELECT
+    IF what > 1 AND n > 13230 THEN n = 13230 ' a drum has died away by then
+    v = v * loud
+    rest = rest * v: high = v - rest
+    bits = 1: hiss = 1
+    FOR i = 0 TO n - 1
+        phase = phase + turn
+        IF phase >= 1 THEN
+            phase = phase - INT(phase)
+            IF shape = 1 THEN
+                bits = (bits \ 2) OR (((bits XOR (bits \ 2)) AND 1) * 16384)
+                hiss = (bits AND 1) * 2 - 1
+            END IF
+        END IF
+        SELECT CASE shape
+            CASE 0: IF phase < .5 THEN o = 1 ELSE o = -1
+            CASE 1: o = hiss
+            CASE 2: o = SIN(phase * 6.2831853)
+            CASE 3: o = 4 * ABS(phase - .5) - 1
+            CASE 4: IF phase < .25 THEN o = 1.2 ELSE o = -.4
+        END SELECT
+        o = o * (rest + high)
+        high = high * fade
+        turn = turn * bend
+        ' soft ends, so that nothing clicks
+        IF i < 60 THEN o = o * i / 60
+        IF n - i < 250 THEN o = o * (n - i) / 250
+        arcgMix(from + i) = arcgMix(from + i) + o
+    NEXT
+END SUB
+
+' A song as a sound of the system, by way of a WAV file that is there only while it is
+' opened; -1 when it could not be.
+FUNCTION arcSongSound& (song AS LONG, tempo AS SINGLE)
+    DIM n AS LONG, i AS LONG, f AS LONG, e AS LONG, file AS STRING, b AS STRING, most AS SINGLE
+    arcSongSound& = -1
+    IF _SNDRATE <= 0 THEN EXIT FUNCTION
+    n = arcMixSong&(song, tempo)
+    IF n = 0 THEN EXIT FUNCTION
+    most = 1
+    FOR i = 0 TO n - 1
+        IF ABS(arcgMix(i)) > most THEN most = ABS(arcgMix(i))
+    NEXT
+    REDIM wav(1 TO n) AS INTEGER
+    FOR i = 1 TO n
+        wav(i) = arcgMix(i - 1) * 32767 / most
+    NEXT
+    REDIM arcgMix(0) AS SINGLE
+    b = "RIFF" + MKL$(36 + 2 * n) + "WAVEfmt " + MKL$(16) + MKI$(1) + MKI$(1) + MKL$(44100) + MKL$(88200) + MKI$(2) + MKI$(16) + "data" + MKL$(2 * n)
+    file = arcTempFile$(".wav")
+    f = FREEFILE
+    TRY
+        OPEN file FOR BINARY AS #f
+        PUT #f, 1, b
+        PUT #f, , wav()
+        CLOSE #f
+        i = _SNDOPEN(file)
+        IF i > 0 THEN arcSongSound& = i
+    CATCH e
+        ' a disk that cannot be written to only means no music
+        CLOSE #f
+    END TRY
+    IF _FILEEXISTS(file) THEN KILL file
+END FUNCTION
+
+' A name for a file of a moment that is not there yet.
+FUNCTION arcTempFile$ (ending AS STRING)
+    DIM i AS LONG, file AS STRING
+    DO
+        i = i + 1
+        file = _DIR$("temp") + "arcadebox" + HEX$(CLNG(TIMER * 100)) + "-" + HEX$(i) + ending
+    LOOP WHILE _FILEEXISTS(file)
+    arcTempFile$ = file
+END FUNCTION
+
 '--- saved values ---
 
 ' The file of GameSave, in the user's folder for such files; make = -1 makes the
@@ -2092,11 +2400,7 @@ SUB arcOpenFont (file AS STRING, px AS LONG, font AS LONG, cell AS LONG)
         arcPutWord b, hhea + 4, (em * 5) \ 4
         arcPutWord b, hhea + 6, 65536 - (em * 3) \ 4
         arcPutWord b, hhea + 8, 0
-        i = 0
-        DO
-            i = i + 1
-            twin = _DIR$("temp") + "arcadebox" + HEX$(CLNG(TIMER * 100)) + "-" + HEX$(i) + ".ttf"
-        LOOP WHILE _FILEEXISTS(twin)
+        twin = arcTempFile$(".ttf")
         TRY
             OPEN twin FOR BINARY AS #f
             PUT #f, 1, b

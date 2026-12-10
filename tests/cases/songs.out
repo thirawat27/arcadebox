@@ -1,0 +1,30 @@
+notes n60 n64 n68 n58 - . n59
+notes n72:2 n74:.5 - . . .:4 k . s . h:2 . k
+notes n60 n64 n67 n60 n71 n117 . n60 n60:64 n60 . n60
+notes
+long 5.5 0
+samples 88200 176400 44100
+sounds 0 to 250, 500 to 1000, of 2000
+waves 111 440
+sounds 43308 to 43534, of 43534
+should start 43308
+sounds 0 to 250, 500 to 750, 1000 to 1250, of 1250
+wave 1 33075-1
+wave 2 33075-1
+wave 3 33075-1
+wave 4 33075-1
+wave 5 33075-1
+wave 6 33075-1
+longest 13230000
+cleared 0 0
+silent 0
+plays-1 1
+goes on-1-1
+a file instead 0 0
+kept-1
+fastest .2
+slowest 6
+changed 0
+once 0
+off 0
+full 32 128

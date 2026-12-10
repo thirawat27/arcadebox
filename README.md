@@ -1,9 +1,9 @@
 # arcadebox
 
 2D games for [QBNex](https://github.com/thirawat27/QBNex) as plain BASIC statements: sprites,
-animation, tile maps, a camera, keys and game controllers, sounds, effects and saved scores.
-Written entirely in QBNex BASIC: one file, no native library, the same on Windows, Linux and
-macOS.
+animation, tile maps, a camera, keys and game controllers, sounds, songs, effects and saved
+scores. Written entirely in QBNex BASIC: one file, no native library, the same on Windows, Linux
+and macOS.
 
 [ภาษาไทย](README.th.md)
 
@@ -104,6 +104,7 @@ The ones that games use most. [docs/reference.md](docs/reference.md) has all of 
 | `KeyHeld("left")` · `KeyPressed("fire")` · `MousePressed` | |
 | `GameText 4, 4, "Score"` · `CenterText 60, "READY"` | Thai is drawn as it is |
 | `GameSound "jump"` · `GameMusic "song.ogg"` | |
+| `SongTrack "level", "square", "C4 E4 G4 C5"` · `GameSong "level", 120` | a song written as notes |
 | `Burst x, y, GameColor("red")` · `PopText x, y, "+10"` | |
 | `GameSave "best", score` · `best = GameLoad("best")` | kept until the next time |
 
@@ -118,6 +119,20 @@ IF i THEN shot(i).Place ship.x, ship.y, "shot": shot(i).vy = -5
 FlySprites shot()                                         ' moves them; gone when outside
 DrawSprites shot()
 ```
+
+### A song without a file
+
+```basic
+SongTrack "level", "square", "E5 . G5 . C6 - B5 G5 | A5 - F5 - D5 - . ."
+SongTrack "level", "triangle", "C3 - G3 - C3 - G3 - | F3 - C4 - D3 - A3 -"
+SongTrack "level", "drums", "k . h . s . h ."      ' a short track repeats
+
+GameSong "level", 130                              ' 130 beats a minute, again and again
+```
+
+A note is half a beat long, `-` holds it and `.` is a silence. `GameSound` plays over the song,
+and a slow game does not make it stutter. [The reference](docs/reference.md#songs) has the rest,
+and [`examples/songs.bas`](examples/songs.bas) plays three.
 
 ### Two players
 
@@ -143,7 +158,7 @@ inside the loop, in pixels of the game.
 |---|---|
 | `bas/arcadebox.bas` | the module; every public statement has its comment there |
 | `docs/` | the reference and the pictures |
-| `examples/` | `hello`, `platform`, `shooter`, `maze` and `showcase` (everything) |
+| `examples/` | `hello`, `platform`, `shooter`, `maze`, `songs` and `showcase` (everything) |
 | `tests/cases/` | programs with scripted keys, mouse and controller, and what they must print |
 
 The tests run with the QBNex conformance runner:
