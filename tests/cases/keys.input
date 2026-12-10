@@ -1,27 +1,23 @@
-waitfile arcadebox_keys.ready
+waitfile arcadebox_keys_0
 key b
-wait 150
+waitfile arcadebox_keys_1
 keydown left
-wait 150
+waitfile arcadebox_keys_held
 keyup left
-wait 150
 keydown a
-wait 150
+waitfile arcadebox_keys_3
 keyup a
-wait 150
 key space
-wait 150
+waitfile arcadebox_keys_5
 key g
-wait 150
+waitfile arcadebox_keys_6
 pad 0 9 1
-wait 1300
+waitfile arcadebox_keys_7
 pad 0 9 0
-wait 150
 pad 0 16 1
-wait 150
+waitfile arcadebox_keys_8
 pad 0 16 0
-wait 150
 mousemove 60 40
 click 1
-wait 200
+waitfile arcadebox_keys_9
 close

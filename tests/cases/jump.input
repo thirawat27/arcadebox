@@ -1,8 +1,8 @@
-waitfile arcadebox_jump.ready
+waitfile arcadebox_jump_stands
 keydown space
-wait 700
+waitfile arcadebox_jump_falls
 keyup space
-wait 300
+waitfile arcadebox_jump_lands1
 key space
-wait 900
+waitfile arcadebox_jump_lands2
 close
