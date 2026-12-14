@@ -1,0 +1,41 @@
+lead: square duty .25 + saw tune -12 mix .5 attack .01 vibrato .3 6 arp 0 4 7 arpspeed 30 filter 3000 note 72 length 1
+lead: triangle sustain .25 release 2 slide -3.5 curve 1 jump -12 .5 repeat 1 sweep .1 lowest 20 volume .8 note 60.5
+plain: square | kick: sine attack 0 decay .3 sustain 0 release 0 slide -60 volume .7 note 50 length .3 | none: []
+a4 44100 440 16384-16383 16384-16383 22060 440
+a4 file 2822835418
+sine attack 0 release 0 volume 1 length 1 44100 440-1
+triangle attack 0 release 0 volume 1 length 1 44100 440-1
+saw attack 0 release 0 volume 1 length 1 44100 440-1
+noise attack 0 release 0 volume 1 length 1 44100 1715-1
+noise 10358 16384
+duty 5520 440
+tune 880
+c5 523
+a3 220
+envelope 30870  60 100 75 50 50 37 25 2
+decays 8820
+slide 448 865
+arp 440 880 659
+jump 440 880 440 880
+vibrato-1-1-1
+lowest-1
+sweep-1-1
+filter-1 219
+jump 11025-1: square duty .35 attack 0 decay .25 sustain 0 release 0 slide 29 note 58
+coin 15435-1: square duty .45 attack 0 decay .35 sustain 0 release 0 jump 6 .07 volume .45 note 81
+laser 9261-1: square duty .4 attack 0 decay .21 sustain 0 release 0 slide -100 curve 30 lowest 140 volume .4 note 88
+explosion 35280-1: noise + noise tune -12 mix .55 attack 0 decay .8 sustain 0 release 0 slide -12.5 filter 3250 note 48
+hit 5733-1: noise attack 0 decay .13 sustain 0 release 0 slide -65 filter 4000 lowest 40 volume .55 note 58
+powerup 20948-1: square attack 0 decay .475 sustain 0 release 0 vibrato .25 11 slide 16 repeat .115 volume .45 note 56
+random 17640-1: saw attack .05 decay .35 sustain 0 release 0 vibrato .5 11 volume .45 note 66
+seed 5: square duty .42 attack 0 decay .313 sustain 0 release 0 jump 5 .053 volume .45 note 77
+again-1-1
+seed 6 -1
+seed 123456789: saw attack 0 decay .262 sustain 0 release 0 slide -82.15 curve 34.12 sweep -.234 lowest 133.428 volume .4 note 95.503
+seed -42: noise attack .019 decay .205 sustain 0 release 0 vibrato .335 15.167 slide -36.985 curve -.565 repeat .272 sweep -.477 volume .45 note 55.861
+made-1 0 0
+channels-1 69 60 73-1 0
+instruments lead square
+same instrument lead 71
+off-1 0
+all off-1-1

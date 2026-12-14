@@ -1,9 +1,9 @@
 # arcadebox
 
 2D games for [QBNex](https://github.com/thirawat27/QBNex) as plain BASIC statements: sprites,
-animation, tile maps, a camera, keys and game controllers, sounds, songs, effects and saved
-scores. Written entirely in QBNex BASIC: one file, no native library, the same on Windows, Linux
-and macOS.
+animation, tile maps, a camera, keys and game controllers, sounds, songs, a synthesizer and the
+tunes of a tracker, effects and saved scores. Written entirely in QBNex BASIC: one file, no
+native library, the same on Windows, Linux and macOS.
 
 [ภาษาไทย](README.th.md)
 
@@ -105,6 +105,8 @@ The ones that games use most. [docs/reference.md](docs/reference.md) has all of 
 | `GameText 4, 4, "Score"` · `CenterText 60, "READY"` | Thai is drawn as it is |
 | `GameSound "jump"` · `GameMusic "song.ogg"` | |
 | `SongTrack "level", "square", "C4 E4 G4 C5"` · `GameSong "level", 120` | a song written as notes |
+| `SoundMake "zap", "laser", 7` · `GameSound "zap"` | a sound effect made from numbers |
+| `TunePattern "level", 1, "E5 lead \| C3 bass \| k"` · `TunePlay "level"` | a tune of a tracker, in the background |
 | `Burst x, y, GameColor("red")` · `PopText x, y, "+10"` | |
 | `GameSave "best", score` · `best = GameLoad("best")` | kept until the next time |
 
@@ -134,6 +136,34 @@ A note is half a beat long, `-` holds it and `.` is a silence. `GameSound` plays
 and a slow game does not make it stutter. [The reference](docs/reference.md#songs) has the rest,
 and [`examples/songs.bas`](examples/songs.bas) plays three.
 
+### A synthesizer and a tracker
+
+```basic
+Instrument "lead", "pulse attack .01 decay .1 sustain .6 release .2 vibrato .2 5"
+Instrument "bass", "triangle + square tune 12 mix .2"
+
+' rows of up to 8 channels: a note, an instrument, a volume and an effect
+TuneTempo "level", 132, 4                          ' beats a minute, rows a beat
+TunePattern "level", 1, "E5 lead | C3 bass | k / - | . | h / G5 g6 | C3 | s / - | . | h"
+TunePattern "level", 2, "A5 | A2 | k / - | . | h / C6 | F2 | s / . | . | h"
+TuneOrder "level", "1 1 2"
+TunePlay "level"                                   ' in the background, again and again
+
+TuneMML "theme", "t140 @lead o5 l8 e g >c4 <b a g4, @bass o3 l4 c g a"   ' or MML
+SynthNote 1, "C5", "lead"                          ' a note now, on channel 1
+
+SoundMake "zap", "laser", 7                        ' a sound from numbers: jump, coin, laser,
+GameSound "zap"                                    '   explosion, hit, powerup or random
+TuneSave "level", "level.wav"                      ' the same file every time
+```
+
+Instruments have up to four oscillators (square, triangle, saw, sine, noise), an envelope,
+vibrato, slides, arpeggios and a low-pass filter. The tune is worked out a little in every frame
+while the game runs; `SoundSave` and `TuneSave` write any sound or tune to a WAV file, and tunes
+also load from a text file. [The reference](docs/reference.md#the-synthesizer) has all the
+words, and [`examples/music.bas`](examples/music.bas) plays a tune with sounds and a piano on
+the keys.
+
 ### Two players
 
 `"left2"`, `"fire2"` and so on are the second player, who has W A S D and the second
@@ -158,7 +188,7 @@ inside the loop, in pixels of the game.
 |---|---|
 | `bas/arcadebox.bas` | the module; every public statement has its comment there |
 | `docs/` | the reference and the pictures |
-| `examples/` | `hello`, `platform`, `shooter`, `maze`, `songs` and `showcase` (everything) |
+| `examples/` | `hello`, `platform`, `shooter`, `maze`, `songs`, `music` and `showcase` (everything) |
 | `tests/cases/` | programs with scripted keys, mouse and controller, and what they must print |
 
 The tests run with the QBNex conformance runner:

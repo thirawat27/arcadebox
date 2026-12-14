@@ -1,0 +1,29 @@
+four 38588 38588 tops 4096 8192 12288 16384 12288 6144 0 channels 4 rows 7
+pitch 440 54
+fx 308700 up 448 865 down 865 448
+arpeggio-1 vibrato-1 e4 330
+glide 335 440 silent 0 0
+order 32524 262 drums-1-1-1
+faster 330 392 523 dies away 16198 1672
+places 1 2 3 2 3 2 3 2 3 2 loop 0-1 0
+text 150 2 3 2 3 triangle release 0
+text 70560 262 131 131 drums-1-1
+file-1 0
+same-1
+cleared-1 7
+scale 90405 120 2 8 hz 262 294 330 349 392 440 494 523
+more 100 4 22 2 notes 0:60 3:62 4:. 6:64 14:67 | 0:48 16:.
+bass-1-1 53
+more 147735 131 392
+tempo 35280
+nothing-1 0 88200-1
+plays-1 .5
+paused 0
+goes on-1 1
+once 0
+again-1-1
+music instead 0
+music off 0
+stopped 0
+no tune 0
+sounds 2 zap .5

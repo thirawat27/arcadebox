@@ -2,7 +2,8 @@
 ' arcadebox ('$IMPORT:'arcadebox')
 '===============================================================================
 ' 2D games as plain statements: sprites, animation, maps, a camera, keys and game
-' controllers, sounds, songs, particles and saved scores.
+' controllers, sounds, songs, a synthesizer and tunes of a tracker, particles and
+' saved scores.
 '
 '   '$IMPORT:'arcadebox'
 '   Game "Catch", 160, 120
@@ -123,6 +124,39 @@ DIM SHARED arcgSongN AS LONG, arcgnName(1 TO 32) AS STRING, arcgnSound(1 TO 32) 
 DIM SHARED arcgTrackN AS LONG, arcgkSong(1 TO 128) AS LONG, arcgkWave(1 TO 128) AS STRING, arcgkNotes(1 TO 128) AS STRING
 DIM SHARED arcgkLoud(1 TO 128) AS SINGLE, arcgSong AS LONG
 REDIM SHARED arcgMix(0) AS SINGLE
+
+' instruments: up to 4 oscillators each (wave 0 square, 1 triangle, 2 saw, 3 sine,
+' 4 noise), the envelope and what moves the pitch
+DIM SHARED arcgInsN AS LONG, arcgeName(1 TO 64) AS STRING, arcgeMine(1 TO 64) AS LONG, arcgeOscN(1 TO 64) AS LONG
+DIM SHARED arcgeWave(1 TO 64, 1 TO 4) AS LONG, arcgeDuty(1 TO 64, 1 TO 4) AS SINGLE, arcgeTune(1 TO 64, 1 TO 4) AS SINGLE, arcgeMix(1 TO 64, 1 TO 4) AS SINGLE
+DIM SHARED arcgeAttack(1 TO 64) AS SINGLE, arcgeDecay(1 TO 64) AS SINGLE, arcgeSustain(1 TO 64) AS SINGLE, arcgeRelease(1 TO 64) AS SINGLE
+DIM SHARED arcgeVibrato(1 TO 64) AS SINGLE, arcgeVibSpeed(1 TO 64) AS SINGLE, arcgeSlide(1 TO 64) AS SINGLE, arcgeCurve(1 TO 64) AS SINGLE
+DIM SHARED arcgeArpN(1 TO 64) AS LONG, arcgeArp(1 TO 64, 1 TO 8) AS SINGLE, arcgeArpSpeed(1 TO 64) AS SINGLE
+DIM SHARED arcgeJump(1 TO 64) AS SINGLE, arcgeJumpAt(1 TO 64) AS SINGLE, arcgeRepeat(1 TO 64) AS SINGLE, arcgeSweep(1 TO 64) AS SINGLE
+DIM SHARED arcgeFilter(1 TO 64) AS SINGLE, arcgeLowest(1 TO 64) AS SINGLE, arcgeVolume(1 TO 64) AS SINGLE
+DIM SHARED arcgeNote(1 TO 64) AS SINGLE, arcgeLength(1 TO 64) AS SINGLE
+
+' the voices of the synthesizer. Player 1 is heard: voices 1 to 8 are the channels of
+' SynthNote, 9 to 16 those of the tune, 17 to 24 sounds. Player 2 (25 to 48) works out
+' WAV files, at 44100 samples a second whatever the system has.
+DIM SHARED arcgmOn(1 TO 48) AS LONG, arcgmIns(1 TO 48) AS LONG, arcgmKey(1 TO 48) AS SINGLE, arcgmVol(1 TO 48) AS SINGLE
+DIM SHARED arcgmAge(1 TO 48) AS LONG, arcgmGate(1 TO 48) AS LONG, arcgmRel(1 TO 48) AS LONG, arcgmRelLvl(1 TO 48) AS SINGLE
+DIM SHARED arcgmLvl(1 TO 48) AS SINGLE, arcgmRate(1 TO 48) AS SINGLE, arcgmDuty(1 TO 48) AS SINGLE
+DIM SHARED arcgmPhase(1 TO 48, 1 TO 4) AS SINGLE, arcgmStep(1 TO 48, 1 TO 4) AS SINGLE, arcgmBits(1 TO 48, 1 TO 4) AS LONG, arcgmHiss(1 TO 48, 1 TO 4) AS SINGLE
+DIM SHARED arcgmLow(1 TO 48) AS SINGLE, arcgmLowK(1 TO 48) AS SINGLE
+DIM SHARED arcgmBend(1 TO 48) AS SINGLE, arcgmBendBy(1 TO 48) AS SINGLE, arcgmGlide(1 TO 48) AS SINGLE, arcgmGlideBy(1 TO 48) AS SINGLE
+DIM SHARED arcgmArpA(1 TO 48) AS SINGLE, arcgmArpB(1 TO 48) AS SINGLE, arcgmVib(1 TO 48) AS SINGLE
+DIM SHARED arcgPipe AS LONG, arcgSynthBusy AS LONG, arcgSeed AS DOUBLE, arcgSynthIns(1 TO 8) AS LONG
+
+' tunes of the tracker: patterns of rows, 12 bytes for each of 8 channels in a row
+' (note, instrument, volume, effect as INTEGERs, the effect's number as a SINGLE)
+DIM SHARED arcgTuneN AS LONG, arcguName(1 TO 16) AS STRING, arcguTempo(1 TO 16) AS SINGLE, arcguSpeed(1 TO 16) AS SINGLE
+DIM SHARED arcguOrder(1 TO 16) AS STRING, arcguLoop(1 TO 16) AS LONG, arcguChans(1 TO 16) AS LONG
+DIM SHARED arcgPatN AS LONG, arcgqTune(1 TO 256) AS LONG, arcgqNum(1 TO 256) AS LONG, arcgqRows(1 TO 256) AS LONG, arcgqCells(1 TO 256) AS STRING
+' the players of tunes: 1 is heard, 2 works out WAV files
+DIM SHARED arcgyTune(1 TO 2) AS LONG, arcgyOn(1 TO 2) AS LONG, arcgyPaused(1 TO 2) AS LONG, arcgyAgain(1 TO 2) AS LONG, arcgyDone(1 TO 2) AS LONG
+DIM SHARED arcgyPos(1 TO 2) AS LONG, arcgyRow(1 TO 2) AS LONG, arcgyLeft(1 TO 2) AS DOUBLE, arcgyTempo(1 TO 2) AS SINGLE, arcgySpeed(1 TO 2) AS SINGLE
+DIM SHARED arcgyRate(1 TO 2) AS SINGLE, arcgyLoud(1 TO 2) AS SINGLE, arcgyIns(1 TO 2, 1 TO 8) AS LONG, arcgyVol(1 TO 2, 1 TO 8) AS SINGLE
 
 '-------------------------------------------------------------------------------
 ' The window
@@ -1085,11 +1119,14 @@ END SUB
 '-------------------------------------------------------------------------------
 
 ' Plays a sound: one that needs no file (coin, jump, shoot, hit, boom, power, lose,
-' click, step) or a sound file (WAV, OGG, MP3, FLAC). Sounds play over each other.
+' click, step), one of SoundMake or Instrument, or a sound file (WAV, OGG, MP3,
+' FLAC). Sounds play over each other.
 SUB GameSound (sound AS STRING, OPTIONAL volume AS SINGLE = 1)
     DIM v AS SINGLE, h AS LONG
     v = volume * arcgVolume
     IF v <= 0 THEN EXIT SUB
+    h = arcMadeAt&(sound)
+    IF h THEN arcPlaySound h, arcUnit!(volume): EXIT SUB
     SELECT CASE LCASE$(sound)
         CASE "coin": arcVoice 0, 988, 988, .25 * v, .07, 0: arcVoice 0, 1319, 1319, .25 * v, .28, .07
         CASE "jump": arcVoice 0, 260, 620, .22 * v, .18, 0
@@ -1197,19 +1234,385 @@ SUB GameSong (name$, OPTIONAL tempo AS SINGLE = 120, OPTIONAL volume AS SINGLE =
     IF again THEN _SNDLOOP arcgMusic ELSE _SNDPLAY arcgMusic
 END SUB
 
-' Stops the music, a file or a song.
+' Stops the music: a file, a song or a tune.
 SUB GameMusicOff
     IF arcgMusic > 0 THEN
         _SNDSTOP arcgMusic
         IF arcgSong = 0 THEN _SNDCLOSE arcgMusic
     END IF
     arcgMusic = 0: arcgMusicFile = "": arcgSong = 0
+    TuneStop
 END SUB
 
 ' How loud everything is, from 0 to 1.
 SUB GameVolume (volume AS SINGLE)
     arcgVolume = arcUnit!(volume)
     IF arcgMusic > 0 THEN _SNDVOL arcgMusic, arcUnit!(arcgMusicLoud * arcgVolume)
+END SUB
+
+'-------------------------------------------------------------------------------
+' The synthesizer
+'-------------------------------------------------------------------------------
+
+' An instrument for SynthNote, the tunes and GameSound, written as words: one to four
+' oscillators, then how the sound goes on. The same name again changes it.
+'
+'   Instrument "lead", "square duty .25 + saw tune 12 mix .3 attack .01 release .2"
+'
+'   square triangle saw sine noise    an oscillator (pulse is a square of duty .25);
+'                    the words after it until the next one are its own:
+'       duty d       the part of a square wave that is up, .5
+'       tune t       half tones above the note: -12 is an octave lower
+'       mix m        how loud it is beside the others, 1
+'   attack a  decay d  sustain s  release r
+'                    the envelope: seconds up to the top, seconds down to the level
+'                    s (0 to 1) that is held, seconds to silence after the note.
+'                    sustain 0 ends the sound after the decay
+'   vibrato d s      the pitch goes d half tones up and down, s times a second (6)
+'   slide s          half tones a second, down when it is less than 0
+'   curve c          the slide changes by c half tones a second, every second
+'   arp 0 4 7        half tones over the note one after the other, arpspeed n of
+'                    them a second (20)
+'   jump h t         the note goes h half tones up after t seconds
+'   repeat t         slide, curve, arp and jump start again every t seconds
+'   sweep s          the duty of the square waves changes by s a second
+'   filter hz        a low-pass filter that lets through what is below hz (0: none)
+'   lowest hz        the sound ends when its pitch slides below hz
+'   volume v         0 to 1, .5
+'   note n  length t the note and the seconds it is held when the instrument plays
+'                    as a sound (GameSound, SoundSave): A4 and .25. With sustain 0 it
+'                    is held until the decay has ended
+'
+' Without an oscillator it is a square wave. The instruments square, pulse, triangle,
+' saw, sine and noise are there without one, and kick, snare and hat are drums.
+SUB Instrument (name$, settings AS STRING)
+    DIM i AS LONG
+    i = arcInstrumentAt&(name$, 0)
+    IF i = 0 THEN
+        IF arcgInsN = 64 THEN EXIT SUB
+        arcgInsN = arcgInsN + 1: i = arcgInsN
+        arcgeName(i) = LCASE$(LTRIM$(RTRIM$(name$)))
+    END IF
+    arcSetInstrument i, settings
+    arcgeMine(i) = -1
+END SUB
+
+' An instrument written out again as words, all that is not as it is without them:
+' what SoundMake made, for example. "" when there is no such instrument.
+FUNCTION InstrumentText$ (name$)
+    DIM i AS LONG
+    i = arcInstrumentAt&(name$, -1)
+    IF i THEN InstrumentText$ = arcInstrumentWords$(i)
+END FUNCTION
+
+' Makes a sound effect as an instrument called name$, which GameSound then plays.
+' kind$ is jump, coin, laser, explosion, hit, powerup or random. seed 0 is the plain
+' one of its kind; any other seed is another one, always the same for the same seed.
+SUB SoundMake (name$, kind$, OPTIONAL seed AS LONG = 0)
+    DIM s AS STRING, w AS LONG
+    arcgSeed = 0
+    IF seed <> 0 THEN
+        arcgSeed = (ABS(seed) MOD 2147483646) + 1
+        ' the first numbers of a small seed are small
+        FOR w = 1 TO 4: s = arcRoll$(0, 1): NEXT
+    END IF
+    SELECT CASE LCASE$(kind$)
+        CASE "jump"
+            s = "square duty " + arcRoll$(.2, .5) + " attack 0 decay " + arcRoll$(.18, .32) + " sustain 0 release 0"
+            s = s + " slide " + arcRoll$(18, 40) + " note " + arcRoll$(52, 64) + " volume .5"
+        CASE "coin"
+            s = "square duty " + arcRoll$(.4, .5) + " attack 0 decay " + arcRoll$(.25, .45) + " sustain 0 release 0"
+            s = s + " jump " + _TOSTR$(CLNG(arcRandom!(4, 8))) + " " + arcRoll$(.05, .09) + " note " + _TOSTR$(CLNG(arcRandom!(76, 86))) + " volume .45"
+        CASE "laser"
+            s = MID$("squaresaw   ", arcPick&(2) * 6 - 5, 6) + " duty " + arcRoll$(.2, .6) + " sweep " + arcRoll$(-.6, .6)
+            s = s + " attack 0 decay " + arcRoll$(.12, .3) + " sustain 0 release 0 slide " + arcRoll$(-140, -60)
+            s = s + " curve " + arcRoll$(0, 60) + " lowest " + arcRoll$(80, 200) + " note " + arcRoll$(80, 96) + " volume .4"
+        CASE "explosion"
+            s = "noise + noise tune -12 mix " + arcRoll$(.3, .8) + " attack 0 decay " + arcRoll$(.5, 1.1) + " sustain 0 release 0"
+            s = s + " slide " + arcRoll$(-20, -5) + " filter " + arcRoll$(1500, 5000) + " note " + arcRoll$(40, 56) + " volume .5"
+        CASE "hit"
+            s = MID$("square noise  saw   ", arcPick&(3) * 7 - 6, 7) + " attack 0 decay " + arcRoll$(.08, .18) + " sustain 0 release 0"
+            s = s + " slide " + arcRoll$(-90, -40) + " filter " + arcRoll$(2000, 6000) + " lowest 40 note " + arcRoll$(50, 66) + " volume .55"
+        CASE "powerup"
+            s = MID$("trianglesquare  saw     ", arcPick&(3) * 8 - 7, 8) + " attack 0 decay " + arcRoll$(.35, .6) + " sustain 0 release 0"
+            s = s + " slide " + arcRoll$(8, 24) + " repeat " + arcRoll$(.08, .15) + " vibrato " + arcRoll$(0, .5) + " " + arcRoll$(8, 14)
+            s = s + " note " + arcRoll$(50, 62) + " volume .45"
+        CASE ELSE
+            s = MID$("square  trianglesaw     sine    noise   ", arcPick&(5) * 8 - 7, 8) + " duty " + arcRoll$(.1, .9) + " sweep " + arcRoll$(-.5, .5)
+            s = s + " attack " + arcRoll$(0, .1) + " decay " + arcRoll$(.1, .6) + " sustain 0 release 0 slide " + arcRoll$(-60, 60)
+            s = s + " curve " + arcRoll$(-30, 30) + " vibrato " + arcRoll$(0, 1) + " " + arcRoll$(2, 20)
+            IF arcPick&(2) = 2 THEN s = s + " filter " + arcRoll$(800, 8000)
+            IF arcPick&(2) = 2 THEN s = s + " jump " + _TOSTR$(CLNG(arcRandom!(-12, 12))) + " " + arcRoll$(.05, .3)
+            IF arcPick&(3) = 3 THEN s = s + " repeat " + arcRoll$(.1, .3)
+            s = s + " note " + arcRoll$(36, 96) + " volume .45"
+    END SELECT
+    Instrument name$, s
+END SUB
+
+' Writes a sound (an instrument at its note and length) to a WAV file: 16 bits,
+' one channel, 44100 samples a second. The same sound always gives the same file.
+SUB SoundSave (name$, file AS STRING)
+    DIM i AS LONG
+    i = arcInstrumentAt&(name$, -1)
+    IF i = 0 THEN EXIT SUB
+    arcSilence 2
+    arcgyRate(2) = 44100
+    arcStartVoice 41, i, arcgeNote(i), 1, arcHeld&(i, 44100), 44100
+    arcRender file, 0
+END SUB
+
+' Plays a note now on a channel from 1 to 8, which ends the note it was playing:
+' SynthNote 1, "C4", "lead". note$ is a name such as C4, F#3 or Bb2, or a number of
+' half tones (69 is A4). Without an instrument the one before on this channel plays,
+' square at first. seconds is how long it is held, as long as the instrument says
+' without it; -1 holds it until SynthOff.
+SUB SynthNote (channel AS LONG, note$, OPTIONAL which$ = "", OPTIONAL seconds AS SINGLE = 0, OPTIONAL volume AS SINGLE = 1)
+    DIM i AS LONG, k AS SINGLE, held AS LONG
+    IF channel < 1 OR channel > 8 THEN EXIT SUB
+    k = arcKeyOf!(note$, -1)
+    IF k < 0 THEN EXIT SUB
+    IF which$ <> "" THEN arcgSynthIns(channel) = arcInstrumentAt&(which$, -1)
+    i = arcgSynthIns(channel)
+    IF i = 0 THEN i = arcInstrumentAt&("square", -1): arcgSynthIns(channel) = i
+    arcLive
+    held = -1
+    IF seconds = 0 THEN held = arcHeld&(i, arcgyRate(1))
+    IF seconds > 0 THEN held = CLNG(seconds * arcgyRate(1))
+    arcStartVoice channel, i, k, arcUnit!(volume), held, arcgyRate(1)
+END SUB
+
+' Lets the note of a channel go: it dies away as its instrument says. Without a
+' channel, those of all 8.
+SUB SynthOff (OPTIONAL channel AS LONG = 0)
+    DIM v AS LONG
+    FOR v = 1 TO 8
+        IF channel = 0 OR channel = v THEN arcReleaseVoice v
+    NEXT
+END SUB
+
+'-------------------------------------------------------------------------------
+' Tunes: songs of a tracker
+'-------------------------------------------------------------------------------
+
+' How fast a tune plays: tempo beats a minute and speed rows of its patterns in a
+' beat. A tune starts at 120 and 4.
+SUB TuneTempo (tune$, tempo AS SINGLE, OPTIONAL speed AS SINGLE = 4)
+    DIM u AS LONG
+    u = arcTuneAt&(tune$, -1)
+    IF u = 0 THEN EXIT SUB
+    arcguTempo(u) = arcWithin!(tempo, 20, 999)
+    arcguSpeed(u) = arcWithin!(speed, .25, 64)
+END SUB
+
+' Adds rows to a pattern of a tune. / or a line end starts the next row, and | the
+' next of up to 8 channels. A channel of a row is
+'
+'   note [instrument] [volume] [effect]        C4 lead 80 v5
+'
+'   note        C4 F#3 Bb2: a note; - nothing new, the note goes on; . or off ends it;
+'               k s h: kick, snare, hat
+'   instrument  its name; without one that of the channel before, square at first
+'   volume      0 to 100; it stays for the channel
+'   effect      a letter and a number, for this row:
+'                 a37   arpeggio: the note, 3 and 7 half tones over it, quickly
+'                 u2    slides up 2 half tones a beat;  d2 down
+'                 g4    glides from the note before to this one, 4 half tones a beat
+'                 v5    vibrato of .5 half tones
+'                 t140  the tempo from now on;  s2 the speed (rows a beat)
+'                 j1    after this row goes on at place 1 of the order
+'
+'   TunePattern "level", 1, "C4 lead | C3 bass 70 | k / - | - | h / E4 | . | s"
+SUB TunePattern (tune$, pattern AS LONG, rows AS STRING)
+    DIM u AS LONG, q AS LONG, p AS LONG, c AS LONG, e AS LONG, row AS STRING
+    u = arcTuneAt&(tune$, -1)
+    IF u = 0 THEN EXIT SUB
+    q = arcPatternAt&(u, pattern, -1)
+    IF q = 0 THEN EXIT SUB
+    p = 1
+    DO WHILE p <= LEN(rows)
+        c = INSTR(p, rows, "/")
+        e = INSTR(p, rows, CHR$(10))
+        IF c = 0 OR (e > 0 AND e < c) THEN c = e
+        IF c = 0 THEN c = LEN(rows) + 1
+        row = arcNoReturn$(MID$(rows, p, c - p))
+        IF LTRIM$(RTRIM$(row)) <> "" THEN arcAddRow u, q, row
+        p = c + 1
+    LOOP
+END SUB
+
+' The order in which the patterns play: "1 1 2 3". At its end the tune goes on at
+' place loopTo of the order, 1 at first; 0 ends it. Without an order the patterns
+' play in the order they were made.
+SUB TuneOrder (tune$, order$, OPTIONAL loopTo AS LONG = 1)
+    DIM u AS LONG, p AS LONG, w AS STRING
+    u = arcTuneAt&(tune$, -1)
+    IF u = 0 THEN EXIT SUB
+    arcguOrder(u) = ""
+    p = 1
+    DO
+        w = arcTake$(order$, p)
+        IF w = "" THEN EXIT DO
+        IF VAL(w) >= 1 THEN arcguOrder(u) = arcguOrder(u) + MKI$(VAL(w))
+    LOOP
+    arcguLoop(u) = loopTo
+    IF loopTo < 0 THEN arcguLoop(u) = 0
+END SUB
+
+' Takes everything of a tune away, to write it anew.
+SUB TuneClear (tune$)
+    DIM u AS LONG, q AS LONG, n AS LONG
+    u = arcTuneAt&(tune$, 0)
+    IF u = 0 THEN EXIT SUB
+    IF arcgyTune(1) = u THEN TuneStop
+    FOR q = 1 TO arcgPatN
+        IF arcgqTune(q) <> u THEN
+            n = n + 1
+            arcgqTune(n) = arcgqTune(q): arcgqNum(n) = arcgqNum(q)
+            arcgqRows(n) = arcgqRows(q): arcgqCells(n) = arcgqCells(q)
+        END IF
+    NEXT
+    FOR q = n + 1 TO arcgPatN: arcgqCells(q) = "": NEXT
+    arcgPatN = n
+    arcguTempo(u) = 120: arcguSpeed(u) = 4: arcguOrder(u) = "": arcguLoop(u) = 1: arcguChans(u) = 0
+END SUB
+
+' A whole tune from a text, a statement in every line ("' " starts a remark):
+'
+'   tempo 140            beats a minute, and the speed after it if there is one
+'   speed 4              rows a beat
+'   instrument lead square duty .25 release .1      as Instrument
+'   pattern 1            the rows after it are pattern 1, as in TunePattern
+'   C4 lead | C3 bass | k
+'   order 1 1 2          and loop 2: where the order goes on at its end; 0 ends it
+'   mml t120 o4 l8 cdefgab>c                         the whole tune as in TuneMML
+SUB TuneLoad (tune$, text AS STRING)
+    DIM p AS LONG, c AS LONG, ln AS STRING, w AS STRING, q AS LONG, pattern AS LONG, u AS LONG, k AS LONG
+    TuneClear tune$
+    u = arcTuneAt&(tune$, -1)
+    IF u = 0 THEN EXIT SUB
+    pattern = 1
+    p = 1
+    DO WHILE p <= LEN(text)
+        c = INSTR(p, text, CHR$(10))
+        IF c = 0 THEN c = LEN(text) + 1
+        ln = arcNoReturn$(MID$(text, p, c - p))
+        p = c + 1
+        q = 1
+        w = LCASE$(arcTake$(ln, q))
+        SELECT CASE w
+            CASE "", "'"
+            CASE "tempo"
+                arcguTempo(u) = arcWithin!(arcNumber!(ln, q, 120), 20, 999)
+                arcguSpeed(u) = arcWithin!(arcNumber!(ln, q, arcguSpeed(u)), .25, 64)
+            CASE "speed": arcguSpeed(u) = arcWithin!(arcNumber!(ln, q, 4), .25, 64)
+            CASE "instrument"
+                w = arcTake$(ln, q)
+                IF w <> "" THEN Instrument w, MID$(ln, q)
+            CASE "pattern": pattern = arcNumber!(ln, q, 1)
+            CASE "order"
+                k = arcguLoop(u)
+                TuneOrder tune$, MID$(ln, q), k
+            CASE "loop": arcguLoop(u) = arcNumber!(ln, q, 1)
+            CASE "mml": TuneMML tune$, MID$(ln, q)
+            CASE ELSE
+                IF LEFT$(w, 1) <> "'" THEN TunePattern tune$, pattern, ln
+        END SELECT
+    LOOP
+END SUB
+
+' Reads a tune from a text file, as TuneLoad. -1 when there was the file.
+FUNCTION TuneFile% (tune$, file AS STRING)
+    DIM f AS LONG, s AS STRING
+    IF _FILEEXISTS(file) = 0 THEN EXIT FUNCTION
+    f = FREEFILE
+    OPEN file FOR BINARY AS #f
+    s = SPACE$(LOF(f))
+    GET #f, 1, s
+    CLOSE #f
+    TuneLoad tune$, s
+    TuneFile% = -1
+END FUNCTION
+
+' A tune written in MML, a channel for every part between commas, up to 8:
+'
+'   TuneMML "theme", "t120 o4 l8 cdefgab>c, o3 l2 c g"
+'
+'   c d e f g a b   a note; + or # after it is a half tone higher, - lower; then
+'                   its length (4 a quarter, 8 an eighth) and points: c4. e16
+'   r               a silence, with a length as a note
+'   o4  > <         the octave, one higher, one lower
+'   l8              the length of notes without one
+'   t120            beats (quarters) a minute
+'   v12             the volume, 0 to 15
+'   @lead           the instrument, with a space after its name
+'   &               the note after it goes on instead of starting again
+'
+' The tune is made anew, as one pattern; it loops as a tune does.
+SUB TuneMML (tune$, mml$)
+    DIM u AS LONG
+    TuneClear tune$
+    u = arcTuneAt&(tune$, -1)
+    IF u = 0 THEN EXIT SUB
+    arcMML u, mml$
+END SUB
+
+' Plays a tune as the music, in the background while the game goes on: again and
+' again, or with again = 0 once. It is worked out a little in every frame.
+SUB TunePlay (tune$, OPTIONAL volume AS SINGLE = .6, OPTIONAL again AS LONG = -1)
+    DIM u AS LONG
+    u = arcTuneAt&(tune$, 0)
+    GameMusicOff
+    IF u = 0 THEN EXIT SUB
+    arcLive
+    arcTuneStart 1, u, again
+    arcgyLoud(1) = arcUnit!(volume)
+END SUB
+
+' Stops the tune that plays.
+SUB TuneStop
+    DIM v AS LONG
+    arcgyOn(1) = 0: arcgyPaused(1) = 0: arcgyTune(1) = 0
+    FOR v = 9 TO 16: arcgmOn(v) = 0: NEXT
+END SUB
+
+' Holds the tune where it is; TunePause 0 goes on.
+SUB TunePause (OPTIONAL on AS LONG = -1)
+    arcgyPaused(1) = (on <> 0)
+END SUB
+
+' How loud the tune that plays is, from 0 to 1.
+SUB TuneVolume (volume AS SINGLE)
+    arcgyLoud(1) = arcUnit!(volume)
+END SUB
+
+' -1 while a tune plays and is not held by TunePause.
+FUNCTION TunePlaying%
+    TunePlaying% = (arcgyOn(1) <> 0 AND arcgyPaused(1) = 0)
+END FUNCTION
+
+' Writes a tune to a WAV file (16 bits, one channel, 44100 samples a second) as
+' TunePlay plays it at this volume: once through its order, until it would loop, and
+' the notes die away. The same tune always gives the same file.
+SUB TuneSave (tune$, file AS STRING, OPTIONAL volume AS SINGLE = .6)
+    DIM u AS LONG
+    u = arcTuneAt&(tune$, 0)
+    IF u = 0 THEN EXIT SUB
+    arcSilence 2
+    arcgyRate(2) = 44100
+    arcTuneStart 2, u, 0
+    arcgyLoud(2) = arcUnit!(volume)
+    arcRender file, -1
+END SUB
+
+' Writes a song of SongTrack to a WAV file, at tempo beats a minute, as GameSong
+' plays it once.
+SUB SongSave (name$, file AS STRING, OPTIONAL tempo AS SINGLE = 120)
+    DIM i AS LONG, n AS LONG
+    i = arcSongAt&(name$)
+    IF i = 0 THEN EXIT SUB
+    n = arcMixSong&(i, arcWithin!(tempo, 20, 600))
+    IF n > 0 THEN i = arcMixToWav%(file, n)
+    REDIM arcgMix(0) AS SINGLE
 END SUB
 
 '-------------------------------------------------------------------------------
@@ -1308,6 +1711,7 @@ SUB arcFinish
     NEXT
     arcgWordN = 0
     arcFeedSound
+    arcFeedSynth
     _DISPLAY
     _LIMIT 60
     IF arcgWantFull <> arcgFull THEN
@@ -2116,34 +2520,18 @@ END SUB
 ' A song as a sound of the system, by way of a WAV file that is there only while it is
 ' opened; -1 when it could not be.
 FUNCTION arcSongSound& (song AS LONG, tempo AS SINGLE)
-    DIM n AS LONG, i AS LONG, f AS LONG, e AS LONG, file AS STRING, b AS STRING, most AS SINGLE
+    DIM n AS LONG, i AS LONG, file AS STRING
     arcSongSound& = -1
     IF _SNDRATE <= 0 THEN EXIT FUNCTION
     n = arcMixSong&(song, tempo)
     IF n = 0 THEN EXIT FUNCTION
-    most = 1
-    FOR i = 0 TO n - 1
-        IF ABS(arcgMix(i)) > most THEN most = ABS(arcgMix(i))
-    NEXT
-    REDIM wav(1 TO n) AS INTEGER
-    FOR i = 1 TO n
-        wav(i) = arcgMix(i - 1) * 32767 / most
-    NEXT
-    REDIM arcgMix(0) AS SINGLE
-    b = "RIFF" + MKL$(36 + 2 * n) + "WAVEfmt " + MKL$(16) + MKI$(1) + MKI$(1) + MKL$(44100) + MKL$(88200) + MKI$(2) + MKI$(16) + "data" + MKL$(2 * n)
     file = arcTempFile$(".wav")
-    f = FREEFILE
-    TRY
-        OPEN file FOR BINARY AS #f
-        PUT #f, 1, b
-        PUT #f, , wav()
-        CLOSE #f
+    ' a disk that cannot be written to only means no music
+    IF arcMixToWav%(file, n) THEN
         i = _SNDOPEN(file)
         IF i > 0 THEN arcSongSound& = i
-    CATCH e
-        ' a disk that cannot be written to only means no music
-        CLOSE #f
-    END TRY
+    END IF
+    REDIM arcgMix(0) AS SINGLE
     IF _FILEEXISTS(file) THEN KILL file
 END FUNCTION
 
@@ -2155,6 +2543,873 @@ FUNCTION arcTempFile$ (ending AS STRING)
         file = _DIR$("temp") + "arcadebox" + HEX$(CLNG(TIMER * 100)) + "-" + HEX$(i) + ending
     LOOP WHILE _FILEEXISTS(file)
     arcTempFile$ = file
+END FUNCTION
+
+' A song worked out in arcgMix as a WAV file of 44100 samples a second, as loud as it
+' can be without being cut. 0 when the file could not be written.
+FUNCTION arcMixToWav% (file AS STRING, n AS LONG)
+    DIM i AS LONG, f AS LONG, e AS LONG, b AS STRING, most AS SINGLE
+    most = 1
+    FOR i = 0 TO n - 1
+        IF ABS(arcgMix(i)) > most THEN most = ABS(arcgMix(i))
+    NEXT
+    REDIM wav(1 TO n) AS INTEGER
+    FOR i = 1 TO n
+        wav(i) = arcgMix(i - 1) * 32767 / most
+    NEXT
+    b = arcWavHead$(n, 44100)
+    f = FREEFILE
+    TRY
+        OPEN file FOR OUTPUT AS #f: CLOSE #f
+        OPEN file FOR BINARY AS #f
+        PUT #f, 1, b
+        PUT #f, , wav()
+        CLOSE #f
+        arcMixToWav% = -1
+    CATCH e
+        ' a disk that cannot be written to
+        CLOSE #f
+    END TRY
+END FUNCTION
+
+' The 44 bytes before the samples of a WAV file: n samples of 16 bits, one channel.
+FUNCTION arcWavHead$ (n AS LONG, rate AS LONG)
+    arcWavHead$ = "RIFF" + MKL$(36 + 2 * n) + "WAVEfmt " + MKL$(16) + MKI$(1) + MKI$(1) + MKL$(rate) + MKL$(rate * 2) + MKI$(2) + MKI$(16) + "data" + MKL$(2 * n)
+END FUNCTION
+
+'--- the synthesizer ---
+
+' The instrument of a name; with make = -1 one that is there without Instrument is
+' made at its first use. 0 when there is none.
+FUNCTION arcInstrumentAt& (name$, make AS LONG)
+    DIM i AS LONG, s AS STRING, t AS STRING
+    s = LCASE$(LTRIM$(RTRIM$(name$)))
+    FOR i = 1 TO arcgInsN
+        IF arcgeName(i) = s THEN arcInstrumentAt& = i: EXIT FUNCTION
+    NEXT
+    IF make = 0 OR arcgInsN = 64 THEN EXIT FUNCTION
+    t = arcBuiltin$(s)
+    IF t = "" THEN EXIT FUNCTION
+    arcgInsN = arcgInsN + 1
+    arcgeName(arcgInsN) = s: arcgeMine(arcgInsN) = 0
+    arcSetInstrument arcgInsN, t
+    arcInstrumentAt& = arcgInsN
+END FUNCTION
+
+' An instrument that the program made, which GameSound plays; 0 when there is none.
+FUNCTION arcMadeAt& (name$)
+    DIM i AS LONG
+    i = arcInstrumentAt&(name$, 0)
+    IF i THEN
+        IF arcgeMine(i) THEN arcMadeAt& = i
+    END IF
+END FUNCTION
+
+' The words of the instruments that are there without Instrument.
+FUNCTION arcBuiltin$ (s AS STRING)
+    SELECT CASE s
+        CASE "square", "pulse", "triangle", "saw", "sine", "noise": arcBuiltin$ = s
+        CASE "kick": arcBuiltin$ = "sine attack 0 decay .3 sustain 0 release 0 slide -60 note 50 volume .7 length .3"
+        CASE "snare": arcBuiltin$ = "noise + triangle tune -24 mix .5 attack 0 decay .18 sustain 0 release 0 filter 7000 note 84 volume .45 length .2"
+        CASE "hat": arcBuiltin$ = "noise attack 0 decay .05 sustain 0 release 0 note 120 volume .3 length .05"
+    END SELECT
+END FUNCTION
+
+' Reads the words of an instrument (see Instrument).
+SUB arcSetInstrument (i AS LONG, text AS STRING)
+    DIM p AS LONG, q AS LONG, k AS LONG, w AS STRING
+    arcgeAttack(i) = .005: arcgeDecay(i) = 0: arcgeSustain(i) = 1: arcgeRelease(i) = .05
+    arcgeVibrato(i) = 0: arcgeVibSpeed(i) = 6: arcgeSlide(i) = 0: arcgeCurve(i) = 0
+    arcgeArpN(i) = 0: arcgeArpSpeed(i) = 20: arcgeJump(i) = 0: arcgeJumpAt(i) = 0: arcgeRepeat(i) = 0
+    arcgeSweep(i) = 0: arcgeFilter(i) = 0: arcgeLowest(i) = 0: arcgeVolume(i) = .5
+    arcgeNote(i) = 69: arcgeLength(i) = .25
+    p = 1
+    DO
+        w = LCASE$(arcTake$(text, p))
+        IF w = "" THEN EXIT DO
+        SELECT CASE w
+            CASE "square", "pulse", "triangle", "saw", "sawtooth", "sine", "noise"
+                IF k < 4 THEN
+                    k = k + 1
+                    SELECT CASE w
+                        CASE "triangle": arcgeWave(i, k) = 1
+                        CASE "saw", "sawtooth": arcgeWave(i, k) = 2
+                        CASE "sine": arcgeWave(i, k) = 3
+                        CASE "noise": arcgeWave(i, k) = 4
+                        CASE ELSE: arcgeWave(i, k) = 0
+                    END SELECT
+                    arcgeDuty(i, k) = .5
+                    IF w = "pulse" THEN arcgeDuty(i, k) = .25
+                    arcgeTune(i, k) = 0: arcgeMix(i, k) = 1
+                END IF
+            CASE "duty": IF k THEN arcgeDuty(i, k) = arcWithin!(arcNumber!(text, p, .5), .01, .99)
+            CASE "tune": IF k THEN arcgeTune(i, k) = arcWithin!(arcNumber!(text, p, 0), -96, 96)
+            CASE "mix": IF k THEN arcgeMix(i, k) = arcWithin!(arcNumber!(text, p, 1), 0, 4)
+            CASE "attack": arcgeAttack(i) = arcWithin!(arcNumber!(text, p, 0), 0, 60)
+            CASE "decay": arcgeDecay(i) = arcWithin!(arcNumber!(text, p, 0), 0, 60)
+            CASE "sustain": arcgeSustain(i) = arcWithin!(arcNumber!(text, p, 1), 0, 1)
+            CASE "release": arcgeRelease(i) = arcWithin!(arcNumber!(text, p, 0), 0, 60)
+            CASE "vibrato"
+                arcgeVibrato(i) = arcWithin!(arcNumber!(text, p, 0), -48, 48)
+                arcgeVibSpeed(i) = arcWithin!(arcNumber!(text, p, 6), 0, 100)
+            CASE "slide": arcgeSlide(i) = arcWithin!(arcNumber!(text, p, 0), -1000, 1000)
+            CASE "curve": arcgeCurve(i) = arcWithin!(arcNumber!(text, p, 0), -1000, 1000)
+            CASE "arp"
+                arcgeArpN(i) = 0
+                DO WHILE arcgeArpN(i) < 8
+                    q = p
+                    w = arcTake$(text, q)
+                    IF arcIsNumber%(w) = 0 THEN EXIT DO
+                    p = q
+                    arcgeArpN(i) = arcgeArpN(i) + 1
+                    arcgeArp(i, arcgeArpN(i)) = arcWithin!(VAL(w), -48, 48)
+                LOOP
+            CASE "arpspeed": arcgeArpSpeed(i) = arcWithin!(arcNumber!(text, p, 20), .1, 1000)
+            CASE "jump"
+                arcgeJump(i) = arcWithin!(arcNumber!(text, p, 0), -48, 48)
+                arcgeJumpAt(i) = arcWithin!(arcNumber!(text, p, 0), 0, 60)
+            CASE "repeat": arcgeRepeat(i) = arcWithin!(arcNumber!(text, p, 0), 0, 60)
+            CASE "sweep": arcgeSweep(i) = arcWithin!(arcNumber!(text, p, 0), -10, 10)
+            CASE "filter": arcgeFilter(i) = arcWithin!(arcNumber!(text, p, 0), 0, 20000)
+            CASE "lowest": arcgeLowest(i) = arcWithin!(arcNumber!(text, p, 0), 0, 20000)
+            CASE "volume": arcgeVolume(i) = arcWithin!(arcNumber!(text, p, .5), 0, 1)
+            CASE "note"
+                q = p
+                w = arcTake$(text, q)
+                IF arcKeyOf!(w, -1) >= 0 THEN arcgeNote(i) = arcKeyOf!(w, -1): p = q
+            CASE "length": arcgeLength(i) = arcWithin!(arcNumber!(text, p, .25), 0, 60)
+        END SELECT
+    LOOP
+    IF k = 0 THEN k = 1: arcgeWave(i, 1) = 0: arcgeDuty(i, 1) = .5: arcgeTune(i, 1) = 0: arcgeMix(i, 1) = 1
+    arcgeOscN(i) = k
+END SUB
+
+' The words of an instrument: all that is not as it is without them.
+FUNCTION arcInstrumentWords$ (i AS LONG)
+    DIM k AS LONG, s AS STRING
+    FOR k = 1 TO arcgeOscN(i)
+        IF k > 1 THEN s = s + " + "
+        s = s + RTRIM$(MID$("square   triangle saw      sine     noise    ", arcgeWave(i, k) * 9 + 1, 9))
+        IF arcgeWave(i, k) = 0 AND arcNum$(arcgeDuty(i, k)) <> ".5" THEN s = s + " duty " + arcNum$(arcgeDuty(i, k))
+        IF arcgeTune(i, k) <> 0 THEN s = s + " tune " + arcNum$(arcgeTune(i, k))
+        IF arcNum$(arcgeMix(i, k)) <> "1" THEN s = s + " mix " + arcNum$(arcgeMix(i, k))
+    NEXT
+    IF arcNum$(arcgeAttack(i)) <> ".005" THEN s = s + " attack " + arcNum$(arcgeAttack(i))
+    IF arcgeDecay(i) <> 0 THEN s = s + " decay " + arcNum$(arcgeDecay(i))
+    IF arcNum$(arcgeSustain(i)) <> "1" THEN s = s + " sustain " + arcNum$(arcgeSustain(i))
+    IF arcNum$(arcgeRelease(i)) <> ".05" THEN s = s + " release " + arcNum$(arcgeRelease(i))
+    IF arcgeVibrato(i) <> 0 THEN s = s + " vibrato " + arcNum$(arcgeVibrato(i)) + " " + arcNum$(arcgeVibSpeed(i))
+    IF arcgeSlide(i) <> 0 THEN s = s + " slide " + arcNum$(arcgeSlide(i))
+    IF arcgeCurve(i) <> 0 THEN s = s + " curve " + arcNum$(arcgeCurve(i))
+    IF arcgeArpN(i) > 0 THEN
+        s = s + " arp"
+        FOR k = 1 TO arcgeArpN(i)
+            s = s + " " + arcNum$(arcgeArp(i, k))
+        NEXT
+        IF arcNum$(arcgeArpSpeed(i)) <> "20" THEN s = s + " arpspeed " + arcNum$(arcgeArpSpeed(i))
+    END IF
+    IF arcgeJump(i) <> 0 THEN s = s + " jump " + arcNum$(arcgeJump(i)) + " " + arcNum$(arcgeJumpAt(i))
+    IF arcgeRepeat(i) <> 0 THEN s = s + " repeat " + arcNum$(arcgeRepeat(i))
+    IF arcgeSweep(i) <> 0 THEN s = s + " sweep " + arcNum$(arcgeSweep(i))
+    IF arcgeFilter(i) <> 0 THEN s = s + " filter " + arcNum$(arcgeFilter(i))
+    IF arcgeLowest(i) <> 0 THEN s = s + " lowest " + arcNum$(arcgeLowest(i))
+    IF arcNum$(arcgeVolume(i)) <> ".5" THEN s = s + " volume " + arcNum$(arcgeVolume(i))
+    IF arcgeNote(i) <> 69 THEN s = s + " note " + arcNum$(arcgeNote(i))
+    IF arcNum$(arcgeLength(i)) <> ".25" THEN s = s + " length " + arcNum$(arcgeLength(i))
+    arcInstrumentWords$ = s
+END FUNCTION
+
+' A number as words take it: at most three places after the point, ".25", "-3".
+FUNCTION arcNum$ (x AS SINGLE)
+    DIM v AS DOUBLE, s AS STRING, f AS STRING
+    v = INT(ABS(x) * 1000 + .5)
+    s = _TOSTR$(INT(v / 1000))
+    f = RIGHT$("00" + _TOSTR$(v - INT(v / 1000) * 1000), 3)
+    DO WHILE RIGHT$(f, 1) = "0"
+        f = LEFT$(f, LEN(f) - 1)
+    LOOP
+    IF f <> "" THEN
+        IF s = "0" THEN s = "." + f ELSE s = s + "." + f
+    END IF
+    IF x < 0 AND v > 0 THEN s = "-" + s
+    arcNum$ = s
+END FUNCTION
+
+' A number from lowest to highest for SoundMake, the same ones again for the same
+' seed (arcgSeed): seed = seed * 16807 MOD (2^31 - 1). Seed 0 gives the middle.
+FUNCTION arcRandom! (lowest AS SINGLE, highest AS SINGLE)
+    IF arcgSeed = 0 THEN arcRandom! = (lowest + highest) / 2: EXIT FUNCTION
+    arcgSeed = arcgSeed * 16807# - 2147483647# * INT(arcgSeed * 16807# / 2147483647#)
+    IF arcgSeed < 1 THEN arcgSeed = arcgSeed + 2147483647#
+    IF arcgSeed >= 2147483647# THEN arcgSeed = arcgSeed - 2147483647#
+    arcRandom! = lowest + (highest - lowest) * (arcgSeed / 2147483647#)
+END FUNCTION
+
+FUNCTION arcRoll$ (lowest AS SINGLE, highest AS SINGLE)
+    arcRoll$ = arcNum$(arcRandom!(lowest, highest))
+END FUNCTION
+
+' One of n, from 1.
+FUNCTION arcPick& (n AS LONG)
+    DIM k AS LONG
+    k = INT(arcRandom!(1, n + .999))
+    IF k > n THEN k = n
+    arcPick& = k
+END FUNCTION
+
+' The next word of s from byte p on, and p behind it; "" at the end.
+FUNCTION arcTake$ (s AS STRING, p AS LONG)
+    DIM q AS LONG
+    DO WHILE p <= LEN(s)
+        IF ASC(s, p) > 32 THEN EXIT DO
+        p = p + 1
+    LOOP
+    q = p
+    DO WHILE p <= LEN(s)
+        IF ASC(s, p) <= 32 THEN EXIT DO
+        p = p + 1
+    LOOP
+    arcTake$ = MID$(s, q, p - q)
+END FUNCTION
+
+' The next word as a number, which is then taken; otherwise when it is none.
+FUNCTION arcNumber! (s AS STRING, p AS LONG, otherwise AS SINGLE)
+    DIM q AS LONG, w AS STRING
+    q = p
+    w = arcTake$(s, q)
+    arcNumber! = otherwise
+    IF arcIsNumber%(w) THEN arcNumber! = VAL(w): p = q
+END FUNCTION
+
+' Whether a word is a number: digits, a point and a sign.
+FUNCTION arcIsNumber% (w AS STRING)
+    DIM i AS LONG, c AS LONG, digits AS LONG
+    IF w = "" THEN EXIT FUNCTION
+    FOR i = 1 TO LEN(w)
+        c = ASC(w, i)
+        IF c >= 48 AND c <= 57 THEN
+            digits = -1
+        ELSEIF c <> 46 AND c <> 45 AND c <> 43 THEN
+            EXIT FUNCTION
+        END IF
+    NEXT
+    arcIsNumber% = digits
+END FUNCTION
+
+FUNCTION arcWithin! (v AS SINGLE, lowest AS SINGLE, highest AS SINGLE)
+    arcWithin! = v
+    IF v < lowest THEN arcWithin! = lowest
+    IF v > highest THEN arcWithin! = highest
+END FUNCTION
+
+' A text without the CHR$(13) of Windows line ends.
+FUNCTION arcNoReturn$ (s AS STRING)
+    DIM i AS LONG, t AS STRING
+    t = s
+    DO
+        i = INSTR(t, CHR$(13))
+        IF i = 0 THEN EXIT DO
+        t = LEFT$(t, i - 1) + MID$(t, i + 1)
+    LOOP
+    arcNoReturn$ = t
+END FUNCTION
+
+' The half tones of a note: C4 F#3 Bb2, or with numbers = -1 also a number (69 is
+' A4). -1 when it is not a note.
+FUNCTION arcKeyOf! (note$, numbers AS LONG)
+    DIM p AS LONG, octave AS LONG, what AS LONG, key AS LONG, steps AS SINGLE, s AS STRING
+    arcKeyOf! = -1
+    s = LTRIM$(RTRIM$(note$))
+    IF numbers <> 0 AND arcIsNumber%(s) <> 0 THEN arcKeyOf! = arcWithin!(VAL(s), 0, 127): EXIT FUNCTION
+    p = 1: octave = 4
+    IF arcNextNote%(s, p, octave, what, key, steps) THEN
+        IF what = 1 THEN arcKeyOf! = key
+    END IF
+END FUNCTION
+
+' Player 1 is heard from its first sound on, through a stream of its own.
+SUB arcLive
+    IF arcgyRate(1) = 0 THEN
+        arcgyRate(1) = _SNDRATE
+        IF arcgyRate(1) > 0 THEN arcgPipe = _SNDOPENRAW
+        IF arcgyRate(1) <= 0 THEN arcgyRate(1) = 44100
+    END IF
+    arcgSynthBusy = -1
+END SUB
+
+' Plays an instrument as a sound, on the voice that is free or has sounded longest.
+SUB arcPlaySound (i AS LONG, loud AS SINGLE)
+    DIM v AS LONG, best AS LONG
+    arcLive
+    best = 17
+    FOR v = 17 TO 24
+        IF arcgmOn(v) = 0 THEN best = v: EXIT FOR
+        IF arcgmAge(v) > arcgmAge(best) THEN best = v
+    NEXT
+    arcStartVoice best, i, arcgeNote(i), loud, arcHeld&(i, arcgyRate(1)), arcgyRate(1)
+END SUB
+
+' Ends all that a player plays at once.
+SUB arcSilence (pl AS LONG)
+    DIM v AS LONG
+    FOR v = (pl - 1) * 24 + 1 TO pl * 24
+        arcgmOn(v) = 0
+    NEXT
+    arcgyOn(pl) = 0
+END SUB
+
+' Starts a note on a voice: instrument i, key in half tones, loud from 0 to 1, held
+' that many samples (-1 until it is let go), rate samples a second.
+SUB arcStartVoice (v AS LONG, i AS LONG, key AS SINGLE, loud AS SINGLE, held AS LONG, rate AS SINGLE)
+    DIM k AS LONG
+    IF i < 1 OR rate <= 0 THEN EXIT SUB
+    arcgmOn(v) = -1: arcgmIns(v) = i: arcgmKey(v) = key: arcgmVol(v) = loud
+    arcgmAge(v) = 0: arcgmGate(v) = held: arcgmRel(v) = -1: arcgmLvl(v) = 0: arcgmRate(v) = rate
+    arcgmBend(v) = 0: arcgmBendBy(v) = 0: arcgmGlide(v) = 0: arcgmGlideBy(v) = 0
+    arcgmArpA(v) = 0: arcgmArpB(v) = 0: arcgmVib(v) = 0: arcgmLow(v) = 0: arcgmDuty(v) = 0
+    arcgmLowK(v) = 0
+    IF arcgeFilter(i) > 0 THEN arcgmLowK(v) = 1 - EXP(-6.2831853 * arcgeFilter(i) / rate)
+    FOR k = 1 TO 4
+        arcgmPhase(v, k) = 0: arcgmStep(v, k) = 0: arcgmBits(v, k) = 1 + 4099 * (k - 1): arcgmHiss(v, k) = 1
+    NEXT
+    IF v <= 24 THEN arcgSynthBusy = -1
+END SUB
+
+' How many samples an instrument is held when it plays as a sound: its length, and
+' with sustain 0 at least until its decay has ended.
+FUNCTION arcHeld& (i AS LONG, rate AS SINGLE)
+    DIM t AS SINGLE
+    t = arcgeLength(i)
+    IF arcgeSustain(i) <= 0 AND arcgeAttack(i) + arcgeDecay(i) > t THEN t = arcgeAttack(i) + arcgeDecay(i)
+    arcHeld& = CLNG(t * rate)
+END FUNCTION
+
+' Lets a note go: the release of its envelope begins.
+SUB arcReleaseVoice (v AS LONG)
+    IF arcgmOn(v) <> 0 AND arcgmRel(v) < 0 THEN arcgmRel(v) = arcgmAge(v): arcgmRelLvl(v) = arcgmLvl(v)
+END SUB
+
+' The next sample of a voice. Its pitch is worked out every 32 samples.
+FUNCTION arcVoiceOut! (v AS LONG)
+    DIM i AS LONG, k AS LONG, t AS SINGLE, lvl AS SINGLE, o AS SINGLE, x AS SINGLE, ph AS SINGLE, d AS SINGLE, b AS LONG
+    i = arcgmIns(v)
+    IF arcgmRel(v) < 0 AND arcgmGate(v) >= 0 AND arcgmAge(v) >= arcgmGate(v) THEN arcgmRel(v) = arcgmAge(v): arcgmRelLvl(v) = arcgmLvl(v)
+    t = arcgmAge(v) / arcgmRate(v)
+    IF arcgmRel(v) >= 0 THEN
+        d = arcgeRelease(i) * arcgmRate(v)
+        IF d < 1 THEN lvl = 0 ELSE lvl = arcgmRelLvl(v) * (1 - (arcgmAge(v) - arcgmRel(v)) / d)
+        IF lvl <= 0 THEN arcgmOn(v) = 0: EXIT FUNCTION
+    ELSEIF t < arcgeAttack(i) THEN
+        lvl = t / arcgeAttack(i)
+    ELSEIF t < arcgeAttack(i) + arcgeDecay(i) THEN
+        lvl = 1 - (1 - arcgeSustain(i)) * (t - arcgeAttack(i)) / arcgeDecay(i)
+    ELSE
+        lvl = arcgeSustain(i)
+        IF lvl <= 0 THEN arcgmOn(v) = 0: EXIT FUNCTION
+    END IF
+    arcgmLvl(v) = lvl
+    IF (arcgmAge(v) AND 31) = 0 THEN
+        arcPitch v
+        IF arcgmOn(v) = 0 THEN EXIT FUNCTION
+    END IF
+    FOR k = 1 TO arcgeOscN(i)
+        ph = arcgmPhase(v, k) + arcgmStep(v, k)
+        IF ph >= 1 THEN
+            ph = ph - INT(ph)
+            IF arcgeWave(i, k) = 4 THEN
+                b = arcgmBits(v, k)
+                b = (b \ 2) OR (((b XOR (b \ 2)) AND 1) * 16384)
+                arcgmBits(v, k) = b
+                arcgmHiss(v, k) = (b AND 1) * 2 - 1
+            END IF
+        END IF
+        arcgmPhase(v, k) = ph
+        SELECT CASE arcgeWave(i, k)
+            CASE 0
+                d = arcgeDuty(i, k) + arcgmDuty(v)
+                IF d < .01 THEN d = .01
+                IF d > .99 THEN d = .99
+                IF ph < d THEN x = 1 ELSE x = -1
+            CASE 1: IF ph < .5 THEN x = 1 - ABS(4 * ph - 1) ELSE x = ABS(4 * ph - 3) - 1
+            CASE 2: IF ph < .5 THEN x = 2 * ph ELSE x = 2 * ph - 2
+            CASE 3: x = SIN(6.2831853 * ph)
+            CASE ELSE: x = arcgmHiss(v, k)
+        END SELECT
+        o = o + x * arcgeMix(i, k)
+    NEXT
+    IF arcgmLowK(v) > 0 THEN arcgmLow(v) = arcgmLow(v) + arcgmLowK(v) * (o - arcgmLow(v)): o = arcgmLow(v)
+    arcgmAge(v) = arcgmAge(v) + 1
+    arcVoiceOut! = o * lvl * arcgeVolume(i) * arcgmVol(v)
+END FUNCTION
+
+' The pitch of a voice now: its note, what moves it, and the steps of its oscillators.
+SUB arcPitch (v AS LONG)
+    DIM i AS LONG, k AS LONG, t AS SINGLE, tr AS SINGLE, p AS SINGLE, f AS SINGLE, s AS SINGLE
+    i = arcgmIns(v)
+    t = arcgmAge(v) / arcgmRate(v)
+    ' the slides of a tune
+    arcgmBend(v) = arcgmBend(v) + arcgmBendBy(v) * 32
+    IF arcgmGlideBy(v) > 0 THEN
+        IF arcgmBend(v) < arcgmGlide(v) THEN
+            arcgmBend(v) = arcgmBend(v) + arcgmGlideBy(v) * 32
+            IF arcgmBend(v) > arcgmGlide(v) THEN arcgmBend(v) = arcgmGlide(v)
+        ELSE
+            arcgmBend(v) = arcgmBend(v) - arcgmGlideBy(v) * 32
+            IF arcgmBend(v) < arcgmGlide(v) THEN arcgmBend(v) = arcgmGlide(v)
+        END IF
+    END IF
+    tr = t
+    IF arcgeRepeat(i) > 0 THEN tr = t - arcgeRepeat(i) * INT(t / arcgeRepeat(i))
+    p = arcgmKey(v) + arcgmBend(v) + arcgeSlide(i) * tr + arcgeCurve(i) * tr * tr / 2
+    IF arcgeJump(i) <> 0 AND tr >= arcgeJumpAt(i) THEN p = p + arcgeJump(i)
+    IF arcgeArpN(i) > 0 THEN p = p + arcgeArp(i, INT(tr * arcgeArpSpeed(i)) MOD arcgeArpN(i) + 1)
+    IF arcgeVibrato(i) <> 0 THEN p = p + arcgeVibrato(i) * SIN(6.2831853 * arcgeVibSpeed(i) * t)
+    ' the arpeggio of a tune, 60 steps a second, and its vibrato, 6 times a second
+    k = INT(t * 60) MOD 3
+    IF k = 1 THEN p = p + arcgmArpA(v)
+    IF k = 2 THEN p = p + arcgmArpB(v)
+    IF arcgmVib(v) <> 0 THEN p = p + arcgmVib(v) * SIN(37.699112 * t)
+    f = 440 * 2 ^ ((p - 69) / 12)
+    IF arcgeLowest(i) > 0 AND f < arcgeLowest(i) THEN arcgmOn(v) = 0: EXIT SUB
+    arcgmDuty(v) = arcgeSweep(i) * t
+    FOR k = 1 TO arcgeOscN(i)
+        s = f / arcgmRate(v)
+        IF arcgeTune(i, k) <> 0 THEN s = s * 2 ^ (arcgeTune(i, k) / 12)
+        IF arcgeWave(i, k) = 4 THEN
+            s = s * 16 ' noise changes 16 times in a wave
+            IF s > 1 THEN s = 1
+        ELSEIF s > .45 THEN
+            s = .45
+        END IF
+        arcgmStep(v, k) = s
+    NEXT
+END SUB
+
+' One sample of a player: its tune goes on, and its voices sound together.
+FUNCTION arcMixOne! (pl AS LONG)
+    DIM v AS LONG, base AS LONG, o AS SINGLE
+    base = (pl - 1) * 24
+    IF arcgyOn(pl) <> 0 AND arcgyPaused(pl) = 0 THEN
+        DO WHILE arcgyLeft(pl) <= 0 AND arcgyOn(pl) <> 0
+            arcTuneRow pl
+        LOOP
+        arcgyLeft(pl) = arcgyLeft(pl) - 1
+    END IF
+    FOR v = base + 1 TO base + 24
+        IF arcgmOn(v) THEN
+            IF v > base + 8 AND v <= base + 16 THEN
+                ' the voices of the tune are held while it pauses
+                IF arcgyPaused(pl) = 0 THEN o = o + arcVoiceOut!(v) * arcgyLoud(pl)
+            ELSE
+                o = o + arcVoiceOut!(v)
+            END IF
+        END IF
+    NEXT
+    arcMixOne! = o
+END FUNCTION
+
+' Works out what player 1 plays, sample by sample, a few frames ahead. Without a
+' sound device the tune still goes on, a frame at a time.
+SUB arcFeedSynth
+    DIM n AS LONG, i AS LONG, v AS LONG, o AS SINGLE
+    IF arcgSynthBusy = 0 THEN EXIT SUB
+    IF arcgPipe > 0 THEN n = CLNG((.07 - _SNDRAWLEN(arcgPipe)) * arcgyRate(1)) ELSE n = CLNG(arcgyRate(1) / 60)
+    IF n > 8000 THEN n = 8000
+    FOR i = 1 TO n
+        o = arcMixOne!(1) * arcgVolume
+        IF o > 1 THEN o = 1
+        IF o < -1 THEN o = -1
+        IF arcgPipe > 0 THEN _SNDRAW o, o, arcgPipe
+    NEXT
+    IF arcgyOn(1) = 0 THEN
+        arcgSynthBusy = 0
+        FOR v = 1 TO 24
+            IF arcgmOn(v) THEN arcgSynthBusy = -1: EXIT FOR
+        NEXT
+    END IF
+END SUB
+
+' Writes what player 2 plays to a WAV file until it has ended: with tune = -1 also
+' until its tune has ended. Ten minutes are the most.
+SUB arcRender (file AS STRING, tune AS LONG)
+    DIM f AS LONG, e AS LONG, n AS LONG, k AS LONG, v AS LONG, i AS LONG, alive AS LONG, o AS SINGLE, b AS STRING
+    REDIM chunk(1 TO 4096) AS INTEGER
+    f = FREEFILE
+    TRY
+        OPEN file FOR OUTPUT AS #f: CLOSE #f
+        OPEN file FOR BINARY AS #f
+        b = arcWavHead$(0, 44100)
+        PUT #f, 1, b
+        DO
+            alive = (tune <> 0 AND arcgyOn(2) <> 0)
+            IF alive = 0 THEN
+                FOR v = 25 TO 48
+                    IF arcgmOn(v) THEN alive = -1: EXIT FOR
+                NEXT
+            END IF
+            IF alive = 0 OR n >= 26460000 THEN EXIT DO
+            o = arcMixOne!(2)
+            ' the sample in which the last voice ends is not one of them
+            IF o = 0 AND arcgyOn(2) = 0 THEN
+                alive = 0
+                FOR v = 25 TO 48
+                    IF arcgmOn(v) THEN alive = -1: EXIT FOR
+                NEXT
+                IF alive = 0 THEN EXIT DO
+            END IF
+            IF o > 1 THEN o = 1
+            IF o < -1 THEN o = -1
+            k = k + 1: n = n + 1
+            chunk(k) = INT(o * 32767 + .5)
+            IF k = 4096 THEN PUT #f, , chunk(): k = 0
+        LOOP
+        IF k > 0 THEN
+            REDIM rest(1 TO k) AS INTEGER
+            FOR i = 1 TO k: rest(i) = chunk(i): NEXT
+            PUT #f, , rest()
+        END IF
+        b = arcWavHead$(n, 44100)
+        PUT #f, 1, b
+        CLOSE #f
+    CATCH e
+        ' a disk that cannot be written to
+        CLOSE #f
+    END TRY
+    arcSilence 2
+END SUB
+
+'--- tunes ---
+
+FUNCTION arcTuneAt& (tune$, make AS LONG)
+    DIM u AS LONG
+    FOR u = 1 TO arcgTuneN
+        IF arcguName(u) = tune$ THEN arcTuneAt& = u: EXIT FUNCTION
+    NEXT
+    IF make = 0 OR arcgTuneN = 16 THEN EXIT FUNCTION
+    arcgTuneN = arcgTuneN + 1: u = arcgTuneN
+    arcguName(u) = tune$: arcguTempo(u) = 120: arcguSpeed(u) = 4
+    arcguOrder(u) = "": arcguLoop(u) = 1: arcguChans(u) = 0
+    arcTuneAt& = u
+END FUNCTION
+
+' A pattern of a tune by its number; with make = -1 it is made. 0 when there is none.
+FUNCTION arcPatternAt& (u AS LONG, pattern AS LONG, make AS LONG)
+    DIM q AS LONG
+    FOR q = 1 TO arcgPatN
+        IF arcgqTune(q) = u AND arcgqNum(q) = pattern THEN arcPatternAt& = q: EXIT FUNCTION
+    NEXT
+    IF make = 0 OR arcgPatN = 256 OR pattern < 1 THEN EXIT FUNCTION
+    arcgPatN = arcgPatN + 1: q = arcgPatN
+    arcgqTune(q) = u: arcgqNum(q) = pattern: arcgqRows(q) = 0: arcgqCells(q) = ""
+    arcPatternAt& = q
+END FUNCTION
+
+' The order of a tune as INTEGERs (MKI$): the one of TuneOrder, or else its patterns
+' in the order they were made.
+FUNCTION arcOrderOf$ (u AS LONG)
+    DIM q AS LONG, s AS STRING
+    IF arcguOrder(u) <> "" THEN arcOrderOf$ = arcguOrder(u): EXIT FUNCTION
+    FOR q = 1 TO arcgPatN
+        IF arcgqTune(q) = u THEN s = s + MKI$(arcgqNum(q))
+    NEXT
+    arcOrderOf$ = s
+END FUNCTION
+
+' A channel of a row: note (0 nothing, -1 off, -3 to -5 kick, snare, hat), instrument
+' (0 none), volume (-1 none), effect (a letter's code, 0 none) and its number.
+FUNCTION arcCell$ (note AS LONG, ins AS LONG, vol AS LONG, fx AS LONG, arg AS SINGLE)
+    arcCell$ = MKI$(note) + MKI$(ins) + MKI$(vol) + MKI$(fx) + MKS$(arg)
+END FUNCTION
+
+' Reads a row of TunePattern and adds it to pattern q of tune u.
+SUB arcAddRow (u AS LONG, q AS LONG, row AS STRING)
+    DIM cells AS STRING, part AS STRING, w AS STRING, ch AS LONG, p AS LONG, c AS LONG, k AS LONG, j AS LONG
+    DIM note AS LONG, ins AS LONG, vol AS LONG, fx AS LONG, arg AS SINGLE, octave AS LONG, what AS LONG, key AS LONG, steps AS SINGLE
+    IF arcgqRows(q) >= 20000 THEN EXIT SUB
+    p = 1
+    DO
+        c = INSTR(p, row, "|")
+        IF c = 0 THEN c = LEN(row) + 1
+        part = MID$(row, p, c - p)
+        p = c + 1
+        ch = ch + 1
+        IF ch <= 8 THEN
+            note = 0: ins = 0: vol = -1: fx = 0: arg = 0
+            k = 1
+            w = arcTake$(part, k)
+            IF arcIsNumber%(w) THEN k = 1: w = "" ' no note, only a volume
+            IF w <> "" AND w <> "-" THEN
+                j = 1: octave = 4
+                IF arcNextNote%(w, j, octave, what, key, steps) THEN
+                    SELECT CASE what
+                        CASE 0: note = -1
+                        CASE 1: note = key
+                        CASE 3 TO 5: note = -what
+                    END SELECT
+                END IF
+            END IF
+            DO
+                w = arcTake$(part, k)
+                IF w = "" THEN EXIT DO
+                IF w = "." OR w = "-" THEN
+                    ' nothing in this column
+                ELSEIF arcIsNumber%(w) THEN
+                    vol = arcWithin!(VAL(w), 0, 100)
+                ELSEIF INSTR("audgvtsj", LCASE$(LEFT$(w, 1))) > 0 AND arcIsNumber%(MID$(w, 2)) <> 0 THEN
+                    fx = ASC(LCASE$(w)): arg = VAL(MID$(w, 2))
+                ELSE
+                    ins = arcInstrumentAt&(w, -1)
+                END IF
+            LOOP
+            cells = cells + arcCell$(note, ins, vol, fx, arg)
+        END IF
+    LOOP WHILE c <= LEN(row)
+    IF ch > 8 THEN ch = 8
+    IF ch > arcguChans(u) THEN arcguChans(u) = ch
+    FOR k = ch + 1 TO 8
+        cells = cells + arcCell$(0, 0, -1, 0, 0)
+    NEXT
+    arcgqCells(q) = arcgqCells(q) + cells
+    arcgqRows(q) = arcgqRows(q) + 1
+END SUB
+
+' A player starts a tune from its beginning.
+SUB arcTuneStart (pl AS LONG, u AS LONG, again AS LONG)
+    DIM v AS LONG, ch AS LONG
+    FOR v = (pl - 1) * 24 + 9 TO (pl - 1) * 24 + 16
+        arcgmOn(v) = 0
+    NEXT
+    arcgyTune(pl) = u: arcgyOn(pl) = -1: arcgyPaused(pl) = 0: arcgyAgain(pl) = again: arcgyDone(pl) = 0
+    arcgyPos(pl) = 1: arcgyRow(pl) = 0: arcgyLeft(pl) = 0
+    arcgyTempo(pl) = arcguTempo(u): arcgySpeed(pl) = arcguSpeed(u)
+    FOR ch = 1 TO 8
+        arcgyIns(pl, ch) = 0: arcgyVol(pl, ch) = 1
+    NEXT
+    IF arcOrderOf$(u) = "" THEN arcgyOn(pl) = 0
+END SUB
+
+' The tune of a player has ended: its notes die away.
+SUB arcTuneEnd (pl AS LONG)
+    DIM v AS LONG
+    arcgyOn(pl) = 0
+    FOR v = (pl - 1) * 24 + 9 TO (pl - 1) * 24 + 16
+        arcReleaseVoice v
+    NEXT
+END SUB
+
+' Plays the next row of the tune of a player, and finds the one after it.
+SUB arcTuneRow (pl AS LONG)
+    DIM u AS LONG, q AS LONG, ch AS LONG, at AS LONG, v AS LONG, rows AS LONG, jumpTo AS LONG, order AS STRING
+    DIM note AS LONG, ins AS LONG, vol AS LONG, fx AS LONG, arg AS SINGLE, beat AS SINGLE, rate AS SINGLE
+    u = arcgyTune(pl): rate = arcgyRate(pl)
+    order = arcOrderOf$(u)
+    IF arcgyPos(pl) < 1 OR order = "" THEN arcTuneEnd pl: EXIT SUB
+    IF arcgyPos(pl) > LEN(order) \ 2 THEN arcgyPos(pl) = 1: arcgyRow(pl) = 0 ' the order is shorter now
+    q = arcPatternAt&(u, CVI(MID$(order, arcgyPos(pl) * 2 - 1, 2)), 0)
+    rows = 1
+    IF q THEN
+        IF arcgqRows(q) > 0 THEN rows = arcgqRows(q)
+    END IF
+    beat = rate * 60 / arcgyTempo(pl)
+    FOR ch = 1 TO 8
+        v = (pl - 1) * 24 + 8 + ch
+        arcgmBendBy(v) = 0: arcgmGlideBy(v) = 0: arcgmArpA(v) = 0: arcgmArpB(v) = 0: arcgmVib(v) = 0
+        note = 0: ins = 0: vol = -1: fx = 0: arg = 0
+        IF q THEN
+            IF arcgyRow(pl) < arcgqRows(q) THEN
+                at = (arcgyRow(pl) * 8 + ch - 1) * 12 + 1
+                note = CVI(MID$(arcgqCells(q), at, 2)): ins = CVI(MID$(arcgqCells(q), at + 2, 2))
+                vol = CVI(MID$(arcgqCells(q), at + 4, 2)): fx = CVI(MID$(arcgqCells(q), at + 6, 2))
+                arg = CVS(MID$(arcgqCells(q), at + 8, 4))
+            END IF
+        END IF
+        IF vol >= 0 THEN arcgyVol(pl, ch) = vol / 100: arcgmVol(v) = vol / 100
+        SELECT CASE fx
+            CASE 116: arcgyTempo(pl) = arcWithin!(arg, 20, 999): beat = rate * 60 / arcgyTempo(pl) ' t
+            CASE 115: arcgySpeed(pl) = arcWithin!(arg, .25, 64) ' s
+            CASE 106: IF arg >= 1 THEN jumpTo = arg ' j
+        END SELECT
+        IF note > 0 THEN
+            IF ins > 0 THEN arcgyIns(pl, ch) = ins
+            IF fx = 103 AND arcgmOn(v) <> 0 AND arcgmRel(v) < 0 THEN
+                ' g: the note that sounds glides to this one
+                arcgmGlide(v) = note - arcgmKey(v)
+                arcgmGlideBy(v) = ABS(arg) / beat
+            ELSE
+                ins = arcgyIns(pl, ch)
+                IF ins = 0 THEN ins = arcInstrumentAt&("square", -1): arcgyIns(pl, ch) = ins
+                arcStartVoice v, ins, note, arcgyVol(pl, ch), -1, rate
+            END IF
+        ELSEIF note = -1 THEN
+            arcReleaseVoice v
+        ELSEIF note < -1 THEN
+            ' a drum, unless the row names another instrument for it
+            IF ins = 0 THEN ins = arcInstrumentAt&(RTRIM$(MID$("kick snarehat  ", (-note - 3) * 5 + 1, 5)), -1)
+            arcStartVoice v, ins, arcgeNote(ins), arcgyVol(pl, ch), arcHeld&(ins, rate), rate
+        ELSEIF ins > 0 THEN
+            arcgyIns(pl, ch) = ins
+        END IF
+        SELECT CASE fx
+            CASE 97: arcgmArpA(v) = INT(arg / 10): arcgmArpB(v) = arg - 10 * INT(arg / 10) ' a
+            CASE 117: arcgmBendBy(v) = arg / beat ' u
+            CASE 100: arcgmBendBy(v) = -arg / beat ' d
+            CASE 118: arcgmVib(v) = arg / 10 ' v
+        END SELECT
+    NEXT
+    arcgyLeft(pl) = arcgyLeft(pl) + rate * 60 / (arcgyTempo(pl) * arcgySpeed(pl))
+    arcgyRow(pl) = arcgyRow(pl) + 1
+    IF jumpTo > 0 OR arcgyRow(pl) >= rows THEN
+        arcgyRow(pl) = 0
+        IF jumpTo > 0 THEN
+            IF jumpTo <= arcgyPos(pl) THEN arcgyDone(pl) = -1 ' back: a loop
+            arcgyPos(pl) = jumpTo
+        ELSE
+            arcgyPos(pl) = arcgyPos(pl) + 1
+        END IF
+        IF arcgyPos(pl) > LEN(order) \ 2 THEN arcgyDone(pl) = -1: arcgyPos(pl) = arcguLoop(u)
+        ' a tune that plays once ends with the row that would loop
+        IF arcgyDone(pl) <> 0 AND arcgyAgain(pl) = 0 THEN arcgyPos(pl) = 0
+    END IF
+END SUB
+
+' Writes a tune in MML (see TuneMML) as pattern 1 of tune u. Lengths are counted in
+' 192ths of a whole note; a row is the largest length that all of them are made of.
+SUB arcMML (u AS LONG, mml$)
+    DIM part AS STRING, p AS LONG, c AS LONG, i AS LONG, k AS LONG, n AS LONG, ch AS LONG, g AS LONG, a AS LONG, b AS LONG
+    DIM octave AS LONG, deflen AS LONG, tick AS LONG, key AS LONG, d AS LONG, vol AS LONG, ins AS LONG
+    DIM tie AS LONG, last AS LONG, sounding AS LONG, ends AS LONG, rows AS LONG, q AS LONG, r AS LONG, at AS LONG
+    DIM cells AS STRING, empty AS STRING
+    REDIM eTick(1 TO 20000) AS LONG, eCh(1 TO 20000) AS LONG, eNote(1 TO 20000) AS LONG, eIns(1 TO 20000) AS LONG
+    REDIM eVol(1 TO 20000) AS LONG, eFx(1 TO 20000) AS LONG, eArg(1 TO 20000) AS SINGLE
+    p = 1
+    DO
+        c = INSTR(p, mml$, ",")
+        IF c = 0 THEN c = LEN(mml$) + 1
+        part = LCASE$(MID$(mml$, p, c - p))
+        p = c + 1
+        IF ch = 8 THEN EXIT DO
+        ch = ch + 1
+        octave = 4: deflen = 48: tick = 0: vol = -1: ins = 0: tie = 0: last = -1: sounding = 0
+        i = 1
+        DO WHILE i <= LEN(part)
+            k = ASC(part, i)
+            i = i + 1
+            SELECT CASE k
+                CASE 97 TO 103 ' a to g
+                    key = 12 * (octave + 1) + INSTR("c d ef g a b", CHR$(k)) - 1
+                    DO WHILE i <= LEN(part)
+                        a = ASC(part, i)
+                        IF a = 43 OR a = 35 THEN
+                            key = key + 1
+                        ELSEIF a = 45 THEN
+                            key = key - 1
+                        ELSE
+                            EXIT DO
+                        END IF
+                        i = i + 1
+                    LOOP
+                    d = arcMMLLength&(part, i, deflen)
+                    IF tie = 0 OR key <> last OR sounding = 0 THEN
+                        IF n < 20000 THEN n = n + 1: eTick(n) = tick: eCh(n) = ch: eNote(n) = key: eIns(n) = ins: eVol(n) = vol: eFx(n) = 0: eArg(n) = 0
+                    END IF
+                    tie = 0: last = key: sounding = -1
+                    tick = tick + d
+                CASE 114, 112 ' r p
+                    d = arcMMLLength&(part, i, deflen)
+                    IF sounding THEN
+                        IF n < 20000 THEN n = n + 1: eTick(n) = tick: eCh(n) = ch: eNote(n) = -1: eIns(n) = 0: eVol(n) = -1: eFx(n) = 0: eArg(n) = 0
+                    END IF
+                    tie = 0: last = -1: sounding = 0
+                    tick = tick + d
+                CASE 111: octave = arcWithin!(arcMMLNumber&(part, i, 4), 0, 8) ' o
+                CASE 62: IF octave < 8 THEN octave = octave + 1 ' >
+                CASE 60: IF octave > 0 THEN octave = octave - 1 ' <
+                CASE 108: deflen = arcMMLLength&(part, i, deflen) ' l
+                CASE 116 ' t
+                    a = arcWithin!(arcMMLNumber&(part, i, 120), 20, 999)
+                    IF tick = 0 THEN
+                        arcguTempo(u) = a
+                    ELSEIF n < 20000 THEN
+                        n = n + 1: eTick(n) = tick: eCh(n) = ch: eNote(n) = 0: eIns(n) = 0: eVol(n) = -1: eFx(n) = 116: eArg(n) = a
+                    END IF
+                CASE 118: vol = arcWithin!(arcMMLNumber&(part, i, 15) * 100 / 15, 0, 100) ' v
+                CASE 64 ' @name
+                    a = i
+                    DO WHILE i <= LEN(part)
+                        IF ASC(part, i) <= 32 THEN EXIT DO
+                        i = i + 1
+                    LOOP
+                    ins = arcInstrumentAt&(MID$(part, a, i - a), -1)
+                CASE 38: tie = -1 ' &
+            END SELECT
+        LOOP
+        IF sounding <> 0 AND n < 20000 THEN n = n + 1: eTick(n) = tick: eCh(n) = ch: eNote(n) = -1: eIns(n) = 0: eVol(n) = -1: eFx(n) = 0: eArg(n) = 0
+        IF tick > ends THEN ends = tick
+    LOOP WHILE c <= LEN(mml$)
+    IF ends = 0 THEN EXIT SUB
+    ' a row: the greatest common divisor of a beat (48) and of every time
+    g = 48
+    FOR k = 0 TO n
+        IF k = 0 THEN a = ends ELSE a = eTick(k)
+        b = g
+        DO WHILE a > 0
+            r = b MOD a: b = a: a = r
+        LOOP
+        g = b
+    NEXT
+    rows = ends \ g
+    IF rows > 20000 THEN rows = 20000
+    arcguSpeed(u) = 48 / g
+    arcguChans(u) = ch
+    FOR k = 1 TO 8
+        empty = empty + arcCell$(0, 0, -1, 0, 0)
+    NEXT
+    cells = SPACE$(rows * 96)
+    FOR r = 0 TO rows - 1
+        MID$(cells, r * 96 + 1, 96) = empty
+    NEXT
+    FOR k = 1 TO n
+        r = eTick(k) \ g
+        IF r < rows THEN
+            at = (r * 8 + eCh(k) - 1) * 12 + 1
+            IF eNote(k) <> 0 THEN MID$(cells, at, 2) = MKI$(eNote(k))
+            IF eIns(k) > 0 THEN MID$(cells, at + 2, 2) = MKI$(eIns(k))
+            IF eVol(k) >= 0 THEN MID$(cells, at + 4, 2) = MKI$(eVol(k))
+            IF eFx(k) > 0 THEN MID$(cells, at + 6, 2) = MKI$(eFx(k)): MID$(cells, at + 8, 4) = MKS$(eArg(k))
+        END IF
+    NEXT
+    q = arcPatternAt&(u, 1, -1)
+    IF q = 0 THEN EXIT SUB
+    arcgqCells(q) = cells: arcgqRows(q) = rows
+END SUB
+
+' A length of MML at byte i, and i behind it, in 192ths of a whole note: that of its
+' number (4 is a quarter, 192 / 4), or otherwise, and every point half as much again.
+FUNCTION arcMMLLength& (s AS STRING, i AS LONG, otherwise AS LONG)
+    DIM n AS LONG, d AS LONG, more AS LONG
+    n = arcMMLNumber&(s, i, 0)
+    d = otherwise
+    IF n > 0 THEN d = CLNG(192 / n)
+    more = d
+    DO WHILE i <= LEN(s)
+        IF ASC(s, i) <> 46 THEN EXIT DO
+        more = more \ 2: d = d + more
+        i = i + 1
+    LOOP
+    IF d < 1 THEN d = 1
+    arcMMLLength& = d
+END FUNCTION
+
+' The digits of MML at byte i as a number, and i behind them; otherwise when there
+' are none.
+FUNCTION arcMMLNumber& (s AS STRING, i AS LONG, otherwise AS LONG)
+    DIM v AS STRING
+    DO WHILE i <= LEN(s)
+        IF ASC(s, i) < 48 OR ASC(s, i) > 57 THEN EXIT DO
+        IF LEN(v) < 6 THEN v = v + CHR$(ASC(s, i))
+        i = i + 1
+    LOOP
+    IF v = "" THEN arcMMLNumber& = otherwise ELSE arcMMLNumber& = VAL(v)
 END FUNCTION
 
 '--- saved values ---

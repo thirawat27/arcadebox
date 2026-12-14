@@ -1,8 +1,8 @@
 # arcadebox
 
 ทำเกม 2 มิติด้วยคำสั่ง BASIC ธรรมดาของ [QBNex](https://github.com/thirawat27/QBNex) มีทั้งสไปรต์ แอนิเมชัน
-แผนที่แบบช่อง กล้อง ปุ่มกดและจอยเกม เสียง เพลง เอฟเฟกต์ และการเก็บคะแนน เขียนด้วยภาษา QBNex ล้วน ไฟล์เดียว
-ไม่มีไลบรารีภายนอก ใช้ได้เหมือนกันบน Windows, Linux และ macOS
+แผนที่แบบช่อง กล้อง ปุ่มกดและจอยเกม เสียง เพลง ซินธิไซเซอร์และเพลงแบบแทร็กเกอร์ เอฟเฟกต์ และการเก็บคะแนน
+เขียนด้วยภาษา QBNex ล้วน ไฟล์เดียว ไม่มีไลบรารีภายนอก ใช้ได้เหมือนกันบน Windows, Linux และ macOS
 
 [English](README.md)
 
@@ -102,6 +102,8 @@ qb run examples/showcase.bas
 | `GameText 4, 4, "คะแนน"` · `CenterText 60, "พร้อม"` | เขียนภาษาไทยได้ตรง ๆ |
 | `GameSound "jump"` · `GameMusic "song.ogg"` | เสียงและเพลง |
 | `SongTrack "level", "square", "C4 E4 G4 C5"` · `GameSong "level", 120` | เพลงที่เขียนเป็นโน้ต |
+| `SoundMake "zap", "laser", 7` · `GameSound "zap"` | เสียงเอฟเฟกต์ที่สร้างจากตัวเลข |
+| `TunePattern "level", 1, "E5 lead \| C3 bass \| k"` · `TunePlay "level"` | เพลงแบบแทร็กเกอร์ เล่นอยู่เบื้องหลัง |
 | `Burst x, y, GameColor("red")` · `PopText x, y, "+10"` | ประกายและข้อความลอย |
 | `GameSave "best", score` · `best = GameLoad("best")` | เก็บไว้ใช้ครั้งหน้า |
 
@@ -131,6 +133,33 @@ GameSong "level", 130                              ' 130 จังหวะต�
 และถึงเกมจะช้าลง เพลงก็ไม่สะดุด อ่านวิธีเขียนทั้งหมดได้ใน[คู่มือคำสั่ง](docs/reference.md#songs)
 และฟังสามเพลงได้จาก [`examples/songs.bas`](examples/songs.bas)
 
+### ซินธิไซเซอร์และแทร็กเกอร์
+
+```basic
+Instrument "lead", "pulse attack .01 decay .1 sustain .6 release .2 vibrato .2 5"
+Instrument "bass", "triangle + square tune 12 mix .2"
+
+' แต่ละแถวมีได้ถึง 8 แชนเนล: โน้ต เครื่องดนตรี ความดัง และเอฟเฟกต์
+TuneTempo "level", 132, 4                          ' จังหวะต่อนาที และจำนวนแถวต่อจังหวะ
+TunePattern "level", 1, "E5 lead | C3 bass | k / - | . | h / G5 g6 | C3 | s / - | . | h"
+TunePattern "level", 2, "A5 | A2 | k / - | . | h / C6 | F2 | s / . | . | h"
+TuneOrder "level", "1 1 2"
+TunePlay "level"                                   ' เล่นอยู่เบื้องหลัง วนไปเรื่อย ๆ
+
+TuneMML "theme", "t140 @lead o5 l8 e g >c4 <b a g4, @bass o3 l4 c g a"   ' หรือเขียนเป็น MML
+SynthNote 1, "C5", "lead"                          ' เล่นโน้ตทันทีที่แชนเนล 1
+
+SoundMake "zap", "laser", 7                        ' เสียงจากตัวเลข: jump, coin, laser,
+GameSound "zap"                                    '   explosion, hit, powerup หรือ random
+TuneSave "level", "level.wav"                      ' ได้ไฟล์เดิมทุกครั้ง
+```
+
+เครื่องดนตรีหนึ่งชิ้นมีออสซิลเลเตอร์ได้ถึงสี่ตัว (square, triangle, saw, sine, noise) มีเอนเวโลป
+ไวบราโต การไล่ระดับเสียง อาร์เปจโจ และฟิลเตอร์ตัดเสียงสูง เพลงถูกคำนวณทีละนิดในทุกเฟรมขณะที่เกมทำงาน
+`SoundSave` และ `TuneSave` บันทึกเสียงหรือเพลงใดก็ได้เป็นไฟล์ WAV และโหลดเพลงจากไฟล์ข้อความได้ด้วย
+คำทั้งหมดอยู่ใน[คู่มือคำสั่ง](docs/reference.md#the-synthesizer) และ [`examples/music.bas`](examples/music.bas)
+เล่นเพลงพร้อมเสียงเอฟเฟกต์และเปียโนบนแป้นพิมพ์
+
 ### เล่นสองคน
 
 `"left2"`, `"fire2"` และชื่ออื่นที่ลงท้ายด้วย 2 คือผู้เล่นคนที่สอง ซึ่งใช้ W A S D และจอยตัวที่สอง
@@ -154,7 +183,7 @@ GameFont "pixel.ttf"                   ' ฟอนต์อื่นสำหร
 |---|---|
 | `bas/arcadebox.bas` | ตัวโมดูล ทุกคำสั่งมีคำอธิบายอยู่ในนั้น |
 | `docs/` | คู่มือคำสั่งและภาพ |
-| `examples/` | `hello`, `platform`, `shooter`, `maze`, `songs` และ `showcase` (รวมทุกอย่าง) |
+| `examples/` | `hello`, `platform`, `shooter`, `maze`, `songs`, `music` และ `showcase` (รวมทุกอย่าง) |
 | `tests/cases/` | โปรแกรมทดสอบที่จำลองปุ่ม เมาส์ และจอย พร้อมผลที่ต้องได้ |
 
 ## สัญญาอนุญาต
