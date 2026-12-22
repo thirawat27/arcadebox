@@ -68,7 +68,7 @@ Every picture has a name, which sprites and tiles use.
 | `PictureArt name$, art$, [speed]` | drawn with letters: `\|` starts the next row and `/` the next frame, of which `speed` play in a second (8) |
 | `PictureInk letter$, ink~&` | the colour of a letter in the `PictureArt` statements after it |
 | `PictureFile name$, file$, [frames], [speed]` | from a PNG, JPEG, BMP or GIF file, with the frames side by side. Without the file it is a pink box, so the game still runs |
-| `PictureSheet name$, file$, cellWidth, cellHeight, first, [frames], [speed]` | from a sheet of equal cells, counted from 1, row by row |
+| `PictureSheet name$, file$, cellWidth, cellHeight, first, [frames], [speed]` | from a sheet of equal cells, counted from 1, row by row. Pictures cut from the same file one after the other read it once |
 | `PictureImage name$, image&, [frames], [speed]` | from an image of the program (`_NEWIMAGE`). It is copied |
 | `PictureWidth(name$)`, `PictureHeight(name$)` | the size of one frame; 0 when there is no such picture |
 | `GamePicture name$, x, y, [size]` | draws one without a sprite, its top left corner at x, y of the window |
@@ -116,8 +116,8 @@ hidden one, is not drawn and touches nothing.
 | `Forward speed` | moves it where it points |
 | `TurnTo x, y, [most]` | turns it towards a point, at most `most` degrees |
 | `GoTo x, y, speed` | straight towards a point |
-| `FindWay x, y, speed` | towards a point by the shortest way around the solid tiles |
-| `BounceInside` | moves it by `vx`, `vy` and sends it back at the edge |
+| `FindWay x, y, speed` | towards a point by the shortest way around the solid tiles. Any number of sprites may go to up to 16 places at once quickly |
+| `BounceInside` | moves it by `vx`, `vy`, through tiles, and sends it back at the edge: no `Move` beside it |
 | `KeepInside` · `WrapAround` · `IsOutside` | the edge is that of the map, or of the window when there is no map |
 | `Touches(other)` | -1 when the boxes of the two touch |
 | `TouchesAny(others())` | the index of the first one it touches, or 0 |
@@ -141,7 +141,7 @@ For shots, enemies and the like: `DIM shot(1 TO 20) AS Sprite`. The arrays start
 
 | | |
 |---|---|
-| `MapTile letter$, picture$, [kind$]` | what a letter looks like. `"solid"` stops sprites; `"ledge"` is ground that `Move` and `WalkAndJump` land on and jump through from below. The first tile gives the size of all |
+| `MapTile letter$, picture$, [kind$]` | what a letter looks like. `"solid"` stops sprites; `"ledge"` is ground that `Move` and `WalkAndJump` land on and jump through from below. The first tile with a picture gives the size of all, also of rows that are there already |
 | `MapRow row$` | adds a row, one letter for each tile; `\|` starts another row |
 | `MapLoad(file$)` | reads the map from a text file; -1 when it could |
 | `MapClear` | takes all rows away, for the next level; the tiles stay |
@@ -207,7 +207,7 @@ together.
 |---|---|
 | `SongTrack name$, wave$, notes$, [volume]` | adds a track to the song. `wave$` is `square`, `pulse` (thinner), `triangle` (for a bass), `sine` (soft), `noise` or `drums`; `volume` is from 0 to 1 |
 | `GameSong name$, [tempo], [volume], [again]` | plays it as the music, `tempo` beats a minute (120), at `volume` .6, again and again; `again` 0 plays it once. The same song again goes on |
-| `SongClear name$` | takes its tracks away, to write it anew |
+| `SongClear name$` | takes its tracks away, to write it anew or to make room for another song |
 | `SongSave name$, file$, [tempo]` | writes it to a WAV file as `GameSong` plays it once |
 
 `GameMusicOff` stops it, `GameVolume` counts for it, and `GameSound` plays over it. There is one
@@ -288,7 +288,7 @@ The words of an instrument, in any order after its oscillators:
 
 Without an oscillator it is a square wave; a word that is not known is passed over. `square`
 `pulse` `triangle` `saw` `sine` and `noise` are instruments without `Instrument`, and `kick`
-`snare` and `hat` are drums. There may be 64 instruments.
+`snare` and `hat` are drums. There may be 64 instruments of your own beside these.
 
 ## Tunes
 
@@ -298,13 +298,13 @@ of a row is worked out sample by sample, so a tune also goes to a WAV file.
 
 | | |
 |---|---|
-| `TunePattern tune$, pattern, rows$` | adds rows to a pattern of a tune. `/` or a line end starts the next row, `\|` the next channel |
+| `TunePattern tune$, pattern, rows$` | adds rows to a pattern of a tune, a number from 1 to 32767. `/` or a line end starts the next row, `\|` the next channel |
 | `TuneTempo tune$, tempo, [speed]` | `tempo` beats a minute (120), `speed` rows a beat (4) |
 | `TuneOrder tune$, order$, [loopTo]` | the order of the patterns: `"1 1 2 3"`. At its end the tune goes on at place `loopTo` (1); 0 ends it. Without an order the patterns play in the order they were made |
 | `TuneLoad tune$, text$` | a whole tune from a text (below) |
 | `TuneFile(tune$, file$)` | the same from a text file; -1 when there was the file |
 | `TuneMML tune$, mml$` | a whole tune written in MML (below) |
-| `TuneClear tune$` | takes everything of it away |
+| `TuneClear tune$` | takes everything of it away, and makes room for another tune |
 | `TunePlay tune$, [volume], [again]` | plays it as the music, at `volume` .6, again and again; `again` 0 plays it once |
 | `TunePause [on]` | holds the tune where it is; `TunePause 0` goes on |
 | `TuneStop` | |
@@ -378,15 +378,15 @@ TuneMML "theme", "t140 @lead o5 l8 e g >c4 <b a g4 e d e f e d c2, @bass o3 l4 c
 ```
 
 A tune of MML is one pattern whose rows are as short as its shortest step needs, and it loops
-as a tune does. There may be 16 tunes with 256 patterns in all, and a pattern may have 20000
-rows. `GameMusicOff` stops a tune too, `GameVolume` counts for it and for `SynthNote`, and the
-sounds of `GameSound` play over it.
+as a tune does, from its first tempo, volumes and instruments again. There may be 16 tunes with
+256 patterns in all, and a pattern may have 20000 rows. `GameMusicOff` stops a tune too,
+`GameVolume` counts for it and for `SynthNote`, and the sounds of `GameSound` play over it.
 
 ## Saved values
 
 | | |
 |---|---|
-| `GameSave key$, value` | keeps a number, for this user and this title of the game |
+| `GameSave key$, value` | keeps a number, for this user and this title of the game. The key and the title may be any text |
 | `GameLoad(key$, [otherwise])` | gives it back, or `otherwise` (0) when there is none |
 
 ## Colours

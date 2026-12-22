@@ -1,0 +1,5 @@
+loop 0:120 square 100, 1:120 square 100, 2:60 saw 33, 3:60 saw 33, 0:120 square 100, 1:120 square 100, 2:60 saw 33, 3:60 saw 33,
+later 0:120 square 100, 1:240 square 100, 0:120 square 100, 1:240 square 100,
+steady 0:200 square 100, 1:200 square 100, 0:200 square 100,
+file 60 2
+patterns-1 0 0 order 2

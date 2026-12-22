@@ -135,7 +135,7 @@ END SUB
 
 ' A world of tiles that is wider than the window, with hills far behind it.
 SUB WorldScene
-    DIM i AS LONG, row AS LONG, col AS LONG, tiles$, ground AS LONG
+    DIM row AS LONG, col AS LONG, tiles$, ground AS LONG
     GameBack GameColor("sky")
     IF sceneAge = 0 THEN
         MapTile "#", "grass", "solid"
@@ -240,7 +240,7 @@ END SUB
 
 ' The sounds that are there without any file.
 SUB SoundScene
-    DIM i AS LONG, n AS LONG, x AS SINGLE, y AS SINGLE, which$, press AS LONG
+    DIM i AS LONG, x AS SINGLE, y AS SINGLE, which$, press AS LONG
     GameBack _RGB32(38, 24, 52)
     press = 0
     IF sceneAge MOD 55 = 10 THEN press = (sceneAge \ 55) MOD 9 + 1

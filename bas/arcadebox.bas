@@ -51,7 +51,6 @@ TYPE Sprite
     kind AS LONG
     timer AS LONG
     arcPic AS LONG
-    arcWas AS STRING
     arcSince AS LONG
     arcDrawn AS LONG
     arcCoyote AS LONG
@@ -82,13 +81,14 @@ DIM SHARED arcgpX1(1 TO 400) AS LONG, arcgpY1(1 TO 400) AS LONG, arcgpX2(1 TO 40
 DIM SHARED arcgLetter(0 TO 255) AS _UNSIGNED LONG, arcgLettersSet AS LONG
 DIM SHARED arcgTurnN AS LONG, arcgtPic(1 TO 400) AS LONG, arcgtFrame(1 TO 400) AS LONG, arcgtStep(1 TO 400) AS LONG
 DIM SHARED arcgtImg(1 TO 400) AS LONG, arcgtUsed(1 TO 400) AS LONG
+DIM SHARED arcgCutImg AS LONG, arcgCutFile AS STRING, arcgCutBytes AS STRING ' the sheet of the last PictureSheet
 
 ' the map
 REDIM SHARED arcgMap(0) AS STRING
-DIM SHARED arcgRows AS LONG, arcgCols AS LONG, arcgCell AS LONG, arcgMapAge AS LONG
+DIM SHARED arcgRows AS LONG, arcgCols AS LONG, arcgCell AS LONG, arcgCellSet AS LONG, arcgMapAge AS LONG
 DIM SHARED arcgTilePic(0 TO 255) AS LONG, arcgTileKind(0 TO 255) AS LONG
 REDIM SHARED arcgWay(0) AS LONG, arcgQueue(0) AS LONG
-DIM SHARED arcgWayAge(1 TO 4) AS LONG, arcgWayTo(1 TO 4) AS LONG, arcgWayUsed(1 TO 4) AS LONG, arcgWaySize AS LONG
+DIM SHARED arcgWayAge(1 TO 16) AS LONG, arcgWayTo(1 TO 16) AS LONG, arcgWayUsed(1 TO 16) AS LONG, arcgWaySize AS LONG
 
 ' the camera: the point of the world in the top left corner
 DIM SHARED arcgCamX AS SINGLE, arcgCamY AS SINGLE, arcgShake AS LONG, arcgShakeX AS LONG, arcgShakeY AS LONG
@@ -105,11 +105,12 @@ DIM SHARED arcgShowN AS LONG, arcgsX(1 TO 48) AS SINGLE, arcgsY(1 TO 48) AS SING
 DIM SHARED arcgSheet(1 TO 16) AS LONG, arcgSheetInk(1 TO 16) AS _UNSIGNED LONG, arcgSheetUsed(1 TO 16) AS LONG
 DIM SHARED arcgFontAsked AS STRING, arcgFontFile AS STRING, arcgThaiFile AS STRING, arcgFontLooked AS LONG, arcgCpLen AS LONG
 DIM SHARED arcgFontN AS LONG, arcgfPx(1 TO 8) AS LONG, arcgfMain(1 TO 8) AS LONG, arcgfThai(1 TO 8) AS LONG
-DIM SHARED arcgfCell(1 TO 8) AS LONG, arcgfTop(1 TO 8) AS LONG, arcgfBase(1 TO 8) AS LONG, arcgfLift(1 TO 8) AS LONG, arcgfUsed(1 TO 8) AS LONG
-DIM SHARED arcgStripN AS LONG, arcgiText(1 TO 64) AS STRING, arcgiPx(1 TO 64) AS LONG, arcgiInk(1 TO 64) AS _UNSIGNED LONG
-DIM SHARED arcgiImg(1 TO 64) AS LONG, arcgiW(1 TO 64) AS LONG, arcgiFont(1 TO 64) AS LONG, arcgiUsed(1 TO 64) AS LONG
-DIM SHARED arcgWordN AS LONG, arcgwX(1 TO 64) AS SINGLE, arcgwY(1 TO 64) AS SINGLE, arcgwText(1 TO 64) AS STRING
-DIM SHARED arcgwInk(1 TO 64) AS _UNSIGNED LONG, arcgwSize(1 TO 64) AS SINGLE
+DIM SHARED arcgfCell(1 TO 8) AS LONG, arcgfBase(1 TO 8) AS LONG, arcgfLift(1 TO 8) AS LONG, arcgfUsed(1 TO 8) AS LONG
+DIM SHARED arcgStripN AS LONG, arcgiText(1 TO 256) AS STRING, arcgiPx(1 TO 256) AS LONG, arcgiInk(1 TO 256) AS _UNSIGNED LONG
+DIM SHARED arcgiImg(1 TO 256) AS LONG, arcgiW(1 TO 256) AS LONG, arcgiFont(1 TO 256) AS LONG, arcgiBase(1 TO 256) AS LONG, arcgiUsed(1 TO 256) AS LONG
+DIM SHARED arcgWordN AS LONG
+REDIM SHARED arcgwX(1 TO 64) AS SINGLE, arcgwY(1 TO 64) AS SINGLE, arcgwText(1 TO 64) AS STRING
+REDIM SHARED arcgwInk(1 TO 64) AS _UNSIGNED LONG, arcgwSize(1 TO 64) AS SINGLE
 
 ' sounds
 DIM SHARED arcgVolume AS SINGLE, arcgvLeft(1 TO 12) AS LONG, arcgvLong(1 TO 12) AS LONG, arcgvWait(1 TO 12) AS LONG
@@ -126,15 +127,16 @@ DIM SHARED arcgkLoud(1 TO 128) AS SINGLE, arcgSong AS LONG
 REDIM SHARED arcgMix(0) AS SINGLE
 
 ' instruments: up to 4 oscillators each (wave 0 square, 1 triangle, 2 saw, 3 sine,
-' 4 noise), the envelope and what moves the pitch
-DIM SHARED arcgInsN AS LONG, arcgeName(1 TO 64) AS STRING, arcgeMine(1 TO 64) AS LONG, arcgeOscN(1 TO 64) AS LONG
-DIM SHARED arcgeWave(1 TO 64, 1 TO 4) AS LONG, arcgeDuty(1 TO 64, 1 TO 4) AS SINGLE, arcgeTune(1 TO 64, 1 TO 4) AS SINGLE, arcgeMix(1 TO 64, 1 TO 4) AS SINGLE
-DIM SHARED arcgeAttack(1 TO 64) AS SINGLE, arcgeDecay(1 TO 64) AS SINGLE, arcgeSustain(1 TO 64) AS SINGLE, arcgeRelease(1 TO 64) AS SINGLE
-DIM SHARED arcgeVibrato(1 TO 64) AS SINGLE, arcgeVibSpeed(1 TO 64) AS SINGLE, arcgeSlide(1 TO 64) AS SINGLE, arcgeCurve(1 TO 64) AS SINGLE
-DIM SHARED arcgeArpN(1 TO 64) AS LONG, arcgeArp(1 TO 64, 1 TO 8) AS SINGLE, arcgeArpSpeed(1 TO 64) AS SINGLE
-DIM SHARED arcgeJump(1 TO 64) AS SINGLE, arcgeJumpAt(1 TO 64) AS SINGLE, arcgeRepeat(1 TO 64) AS SINGLE, arcgeSweep(1 TO 64) AS SINGLE
-DIM SHARED arcgeFilter(1 TO 64) AS SINGLE, arcgeLowest(1 TO 64) AS SINGLE, arcgeVolume(1 TO 64) AS SINGLE
-DIM SHARED arcgeNote(1 TO 64) AS SINGLE, arcgeLength(1 TO 64) AS SINGLE
+' 4 noise), the envelope and what moves the pitch. 64 of the program, and always room
+' for the 9 that are there without Instrument
+DIM SHARED arcgInsN AS LONG, arcgeName(1 TO 73) AS STRING, arcgeMine(1 TO 73) AS LONG, arcgeOscN(1 TO 73) AS LONG
+DIM SHARED arcgeWave(1 TO 73, 1 TO 4) AS LONG, arcgeDuty(1 TO 73, 1 TO 4) AS SINGLE, arcgeTune(1 TO 73, 1 TO 4) AS SINGLE, arcgeMix(1 TO 73, 1 TO 4) AS SINGLE
+DIM SHARED arcgeAttack(1 TO 73) AS SINGLE, arcgeDecay(1 TO 73) AS SINGLE, arcgeSustain(1 TO 73) AS SINGLE, arcgeRelease(1 TO 73) AS SINGLE
+DIM SHARED arcgeVibrato(1 TO 73) AS SINGLE, arcgeVibSpeed(1 TO 73) AS SINGLE, arcgeSlide(1 TO 73) AS SINGLE, arcgeCurve(1 TO 73) AS SINGLE
+DIM SHARED arcgeArpN(1 TO 73) AS LONG, arcgeArp(1 TO 73, 1 TO 8) AS SINGLE, arcgeArpSpeed(1 TO 73) AS SINGLE
+DIM SHARED arcgeJump(1 TO 73) AS SINGLE, arcgeJumpAt(1 TO 73) AS SINGLE, arcgeRepeat(1 TO 73) AS SINGLE, arcgeSweep(1 TO 73) AS SINGLE
+DIM SHARED arcgeFilter(1 TO 73) AS SINGLE, arcgeLowest(1 TO 73) AS SINGLE, arcgeVolume(1 TO 73) AS SINGLE
+DIM SHARED arcgeNote(1 TO 73) AS SINGLE, arcgeLength(1 TO 73) AS SINGLE
 
 ' the voices of the synthesizer. Player 1 is heard: voices 1 to 8 are the channels of
 ' SynthNote, 9 to 16 those of the tune, 17 to 24 sounds. Player 2 (25 to 48) works out
@@ -151,7 +153,7 @@ DIM SHARED arcgPipe AS LONG, arcgSynthBusy AS LONG, arcgSeed AS DOUBLE, arcgSynt
 ' tunes of the tracker: patterns of rows, 12 bytes for each of 8 channels in a row
 ' (note, instrument, volume, effect as INTEGERs, the effect's number as a SINGLE)
 DIM SHARED arcgTuneN AS LONG, arcguName(1 TO 16) AS STRING, arcguTempo(1 TO 16) AS SINGLE, arcguSpeed(1 TO 16) AS SINGLE
-DIM SHARED arcguOrder(1 TO 16) AS STRING, arcguLoop(1 TO 16) AS LONG, arcguChans(1 TO 16) AS LONG
+DIM SHARED arcguOrder(1 TO 16) AS STRING, arcguLoop(1 TO 16) AS LONG, arcguChans(1 TO 16) AS LONG, arcguCleared(1 TO 16) AS LONG
 DIM SHARED arcgPatN AS LONG, arcgqTune(1 TO 256) AS LONG, arcgqNum(1 TO 256) AS LONG, arcgqRows(1 TO 256) AS LONG, arcgqCells(1 TO 256) AS STRING
 ' the players of tunes: 1 is heard, 2 works out WAV files
 DIM SHARED arcgyTune(1 TO 2) AS LONG, arcgyOn(1 TO 2) AS LONG, arcgyPaused(1 TO 2) AS LONG, arcgyAgain(1 TO 2) AS LONG, arcgyDone(1 TO 2) AS LONG
@@ -414,6 +416,7 @@ SUB PictureFile (name$, file AS STRING, OPTIONAL frames AS LONG = 1, OPTIONAL sp
     IF n < 1 THEN n = 1
     img = arcLoadImage&(file)
     IF img < -1 THEN
+        IF n > _WIDTH(img) THEN n = _WIDTH(img) ' a frame is at least a pixel wide
         arcAddPicture name$, img, _WIDTH(img) \ n, _HEIGHT(img), n, speed
     ELSE
         arcMissing name$, 16, 16
@@ -427,10 +430,9 @@ SUB PictureSheet (name$, file AS STRING, cellW AS LONG, cellH AS LONG, first AS 
     IF cellW < 1 OR cellH < 1 THEN EXIT SUB
     n = frames
     IF n < 1 THEN n = 1
-    img = arcLoadImage&(file)
+    img = arcSheetImage&(file)
     IF img < -1 THEN across = _WIDTH(img) \ cellW
     IF across < 1 THEN
-        IF img < -1 THEN _FREEIMAGE img
         arcMissing name$, cellW, cellH
         EXIT SUB
     END IF
@@ -440,7 +442,6 @@ SUB PictureSheet (name$, file AS STRING, cellW AS LONG, cellH AS LONG, first AS 
         cy = ((first - 1 + i) \ across) * cellH
         _PUTIMAGE (i * cellW, 0)-(i * cellW + cellW - 1, cellH - 1), img, strip, (cx, cy)-(cx + cellW - 1, cy + cellH - 1)
     NEXT
-    _FREEIMAGE img
     arcAddPicture name$, strip, cellW, cellH, n, speed
 END SUB
 
@@ -451,6 +452,7 @@ SUB PictureImage (name$, image AS LONG, OPTIONAL frames AS LONG = 1, OPTIONAL sp
     n = frames
     IF n < 1 THEN n = 1
     IF image >= -1 THEN EXIT SUB
+    IF n > _WIDTH(image) THEN n = _WIDTH(image)
     img = _NEWIMAGE(_WIDTH(image), _HEIGHT(image), 32)
     _PUTIMAGE (0, 0), image, img
     arcAddPicture name$, img, _WIDTH(img) \ n, _HEIGHT(img), n, speed
@@ -545,11 +547,11 @@ END FUNCTION
 SUB Sprite_Draw (s AS Sprite)
     DIM p AS LONG, f AS LONG, x AS LONG, y AS LONG, w AS LONG, h AS LONG, big AS SINGLE, way AS LONG, t AS LONG
     IF s.hidden THEN EXIT SUB
+    p = arcPicOf&(s) ' also while it blinks: the animation goes on
     IF s.blink > 0 THEN
         s.blink = s.blink - 1
         IF s.blink AND 4 THEN EXIT SUB
     END IF
-    p = arcPicOf&(s)
     IF p = 0 THEN EXIT SUB
     big = s.size
     IF big = 0 THEN big = 1
@@ -697,9 +699,9 @@ SUB Sprite_FindWay (s AS Sprite, x AS SINGLE, y AS SINGLE, speed AS SINGLE)
     mx = (toC + .5) * arcgCell - s.x: my = (toR + .5) * arcgCell - s.y
     ' first into the middle of the lane, so that corners do not hold it
     IF toC <> c THEN
-        IF ABS(my) > .5 THEN dy = arcUpTo!(my, speed) ELSE dx = arcUpTo!(mx, speed)
+        IF ABS(my) > .01 THEN dy = arcUpTo!(my, speed) ELSE dx = arcUpTo!(mx, speed)
     ELSE
-        IF ABS(mx) > .5 THEN dx = arcUpTo!(mx, speed) ELSE dy = arcUpTo!(my, speed)
+        IF ABS(mx) > .01 THEN dx = arcUpTo!(mx, speed) ELSE dy = arcUpTo!(my, speed)
     END IF
     IF dx < 0 THEN s.flip = -1
     IF dx > 0 THEN s.flip = 0
@@ -707,10 +709,12 @@ SUB Sprite_FindWay (s AS Sprite, x AS SINGLE, y AS SINGLE, speed AS SINGLE)
     arcSlide s, dx, dy, 0
 END SUB
 
-' Sends the sprite back when it has reached the edge of the map or the window: its
-' vx or vy changes sign.
+' Moves the sprite by vx, vy, through tiles, and sends it back at the edge of the map
+' or the window: its vx or vy changes sign.
 SUB Sprite_BounceInside (s AS Sprite)
     DIM x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE
+    IF s.hidden THEN EXIT SUB
+    s.x = s.x + s.vx: s.y = s.y + s.vy
     arcBox s, x1, y1, x2, y2
     IF x1 < 0 THEN s.vx = ABS(s.vx)
     IF x2 > arcWorldW! THEN s.vx = -ABS(s.vx)
@@ -861,14 +865,14 @@ SUB MapTile (letter AS STRING, picture AS STRING, OPTIONAL kind AS STRING = "")
     arcgTileKind(c) = 0
     IF LCASE$(kind) = "solid" THEN arcgTileKind(c) = 1
     IF LCASE$(kind) = "ledge" THEN arcgTileKind(c) = 2
-    IF arcgCell = 0 AND arcgTilePic(c) > 0 THEN arcgCell = arcgpW(arcgTilePic(c))
+    IF arcgCellSet = 0 AND arcgTilePic(c) > 0 THEN arcgCell = arcgpW(arcgTilePic(c)): arcgCellSet = -1
     arcgMapAge = arcgMapAge + 1
 END SUB
 
 ' Adds a row to the foot of the map, one letter for each tile; | starts another row.
 SUB MapRow (row AS STRING)
     DIM p AS LONG, q AS LONG
-    IF arcgCell = 0 THEN arcgCell = 16
+    IF arcgCell = 0 THEN arcgCell = 16 ' until the first MapTile
     p = 1
     DO
         q = INSTR(p, row, "|")
@@ -908,10 +912,19 @@ END SUB
 
 ' Draws the part of the map that the camera sees.
 SUB MapDraw
-    DIM r AS LONG, c AS LONG, r1 AS LONG, r2 AS LONG, c1 AS LONG, c2 AS LONG, p AS LONG, x0 AS LONG, y0 AS LONG
+    DIM r AS LONG, c AS LONG, r1 AS LONG, r2 AS LONG, c1 AS LONG, c2 AS LONG, p AS LONG, x0 AS LONG, y0 AS LONG, w AS LONG, h AS LONG
     IF arcgRows = 0 THEN EXIT SUB
+    FOR c = 0 TO 255 ' larger tiles reach into the window from beside and below it
+        p = arcgTilePic(c)
+        IF p THEN
+            IF arcgpW(p) > w THEN w = arcgpW(p)
+            IF arcgpH(p) > h THEN h = arcgpH(p)
+        END IF
+    NEXT
+    w = w \ arcgCell: h = h \ arcgCell
     c1 = INT(arcgCamX / arcgCell): c2 = INT((arcgCamX + arcgW) / arcgCell)
     r1 = INT(arcgCamY / arcgCell): r2 = INT((arcgCamY + arcgH) / arcgCell)
+    c1 = c1 - w: c2 = c2 + w: r2 = r2 + h
     IF c1 < 0 THEN c1 = 0
     IF r1 < 0 THEN r1 = 0
     IF r2 >= arcgRows THEN r2 = arcgRows - 1
@@ -1018,9 +1031,15 @@ END SUB
 ' high. Other text than English, Thai for example, is UTF-8 and drawn in a font of
 ' the computer, sharp on the window and over everything else.
 SUB GameText (x AS SINGLE, y AS SINGLE, text AS STRING, OPTIONAL ink AS _UNSIGNED LONG = &HFFFFFFFF~&, OPTIONAL size AS SINGLE = 1)
+    DIM n AS LONG
     IF arcIsPlain%(text) THEN
         arcLetterText CLNG(x), CLNG(y), text, ink, size
-    ELSEIF arcgWordN < 64 THEN
+    ELSE
+        IF arcgWordN = UBOUND(arcgwX) THEN
+            n = arcgWordN * 2
+            REDIM _PRESERVE arcgwX(1 TO n) AS SINGLE, arcgwY(1 TO n) AS SINGLE, arcgwText(1 TO n) AS STRING
+            REDIM _PRESERVE arcgwInk(1 TO n) AS _UNSIGNED LONG, arcgwSize(1 TO n) AS SINGLE
+        END IF
         arcgWordN = arcgWordN + 1
         arcgwX(arcgWordN) = x: arcgwY(arcgWordN) = y
         arcgwText(arcgWordN) = text: arcgwInk(arcgWordN) = ink: arcgwSize(arcgWordN) = size
@@ -1036,7 +1055,7 @@ END SUB
 FUNCTION GameTextWidth! (text AS STRING, OPTIONAL size AS SINGLE = 1)
     DIM n AS LONG
     IF arcIsPlain%(text) THEN
-        GameTextWidth! = LEN(text) * 8 * size
+        GameTextWidth! = LEN(text) * CLNG(8 * size)
     ELSE
         n = arcStrip&(text, arcTextPx&(size), &HFFFFFFFF~&)
         GameTextWidth! = arcgiW(n) / arcScale!
@@ -1045,8 +1064,10 @@ END FUNCTION
 
 ' Draws all text in this TrueType font file. "" goes back to the 8x8 letters.
 SUB GameFont (file AS STRING)
-    arcgFontAsked = ""
-    IF file <> "" AND _FILEEXISTS(file) THEN arcgFontAsked = file
+    DIM want AS STRING
+    IF file <> "" AND _FILEEXISTS(file) THEN want = file
+    IF want = arcgFontAsked THEN EXIT SUB
+    arcgFontAsked = want
     arcDropFonts
 END SUB
 
@@ -1110,8 +1131,11 @@ SUB GameBar (x AS SINGLE, y AS SINGLE, w AS SINGLE, h AS SINGLE, part AS SINGLE,
     IF p < 0 THEN p = 0
     IF p > 1 THEN p = 1
     x1 = CLNG(x): y1 = CLNG(y): x2 = x1 + CLNG(w) - 1: y2 = y1 + CLNG(h) - 1
+    IF x2 < x1 OR y2 < y1 THEN EXIT SUB
     LINE (x1, y1)-(x2, y2), _RGB32(0, 0, 0), BF
-    IF p > 0 THEN LINE (x1 + 1, y1 + 1)-(x1 + CLNG((w - 2) * p), y2 - 1), ink, BF
+    ' less than a pixel is nothing: LINE would draw the box the other way round
+    x2 = x1 + CLNG((w - 2) * p)
+    IF x2 > x1 AND y2 > y1 + 1 THEN LINE (x1 + 1, y1 + 1)-(x2, y2 - 1), ink, BF
 END SUB
 
 '-------------------------------------------------------------------------------
@@ -1177,8 +1201,11 @@ SUB SongTrack (name$, wave AS STRING, notes AS STRING, OPTIONAL volume AS SINGLE
     IF arcgTrackN = 128 THEN EXIT SUB
     i = arcSongAt&(name$)
     IF i = 0 THEN
-        IF arcgSongN = 32 THEN EXIT SUB
-        arcgSongN = arcgSongN + 1: i = arcgSongN
+        i = arcSongAt&(CHR$(0)) ' the place of a song that was cleared
+        IF i = 0 THEN
+            IF arcgSongN = 32 THEN EXIT SUB
+            arcgSongN = arcgSongN + 1: i = arcgSongN
+        END IF
         arcgnName(i) = name$
     END IF
     arcDropSong i
@@ -1201,6 +1228,7 @@ SUB SongClear (name$)
         END IF
     NEXT
     arcgTrackN = n
+    arcgnName(i) = CHR$(0) ' SongTrack gives its place to the next song
 END SUB
 
 ' Plays a song as the music, tempo beats a minute, again and again or with again = 0
@@ -1286,10 +1314,13 @@ END SUB
 ' Without an oscillator it is a square wave. The instruments square, pulse, triangle,
 ' saw, sine and noise are there without one, and kick, snare and hat are drums.
 SUB Instrument (name$, settings AS STRING)
-    DIM i AS LONG
+    DIM i AS LONG, k AS LONG, n AS LONG
     i = arcInstrumentAt&(name$, 0)
     IF i = 0 THEN
-        IF arcgInsN = 64 THEN EXIT SUB
+        FOR k = 1 TO arcgInsN
+            IF arcgeMine(k) THEN n = n + 1
+        NEXT
+        IF n >= 64 THEN EXIT SUB
         arcgInsN = arcgInsN + 1: i = arcgInsN
         arcgeName(i) = LCASE$(LTRIM$(RTRIM$(name$)))
     END IF
@@ -1404,8 +1435,8 @@ SUB TuneTempo (tune$, tempo AS SINGLE, OPTIONAL speed AS SINGLE = 4)
     arcguSpeed(u) = arcWithin!(speed, .25, 64)
 END SUB
 
-' Adds rows to a pattern of a tune. / or a line end starts the next row, and | the
-' next of up to 8 channels. A channel of a row is
+' Adds rows to a pattern of a tune, 1 to 32767. / or a line end starts the next row,
+' and | the next of up to 8 channels. A channel of a row is
 '
 '   note [instrument] [volume] [effect]        C4 lead 80 v5
 '
@@ -1452,7 +1483,7 @@ SUB TuneOrder (tune$, order$, OPTIONAL loopTo AS LONG = 1)
     DO
         w = arcTake$(order$, p)
         IF w = "" THEN EXIT DO
-        IF VAL(w) >= 1 THEN arcguOrder(u) = arcguOrder(u) + MKI$(VAL(w))
+        IF VAL(w) >= 1 AND VAL(w) <= 32767 THEN arcguOrder(u) = arcguOrder(u) + MKI$(VAL(w))
     LOOP
     arcguLoop(u) = loopTo
     IF loopTo < 0 THEN arcguLoop(u) = 0
@@ -1474,6 +1505,7 @@ SUB TuneClear (tune$)
     FOR q = n + 1 TO arcgPatN: arcgqCells(q) = "": NEXT
     arcgPatN = n
     arcguTempo(u) = 120: arcguSpeed(u) = 4: arcguOrder(u) = "": arcguLoop(u) = 1: arcguChans(u) = 0
+    arcguCleared(u) = -1
 END SUB
 
 ' A whole tune from a text, a statement in every line ("' " starts a remark):
@@ -1529,6 +1561,7 @@ FUNCTION TuneFile% (tune$, file AS STRING)
     s = SPACE$(LOF(f))
     GET #f, 1, s
     CLOSE #f
+    IF LEFT$(s, 3) = CHR$(239) + CHR$(187) + CHR$(191) THEN s = MID$(s, 4) ' the mark of UTF-8
     TuneLoad tune$, s
     TuneFile% = -1
 END FUNCTION
@@ -1622,22 +1655,23 @@ END SUB
 ' Keeps a number until the game is played again: GameSave "best", score. It is kept
 ' for the user of the computer, by the title of the game.
 SUB GameSave (key AS STRING, value AS DOUBLE)
-    DIM f AS LONG, all AS STRING, row AS STRING, file AS STRING, e AS LONG
+    DIM f AS LONG, all AS STRING, row AS STRING, file AS STRING, was AS STRING, e AS LONG
     file = arcSaveFile$(-1)
     IF file = "" THEN EXIT SUB
+    was = arcSavedIn$(file)
     TRY
-        IF _FILEEXISTS(file) THEN
+        IF _FILEEXISTS(was) THEN
             f = FREEFILE
-            OPEN file FOR INPUT AS #f
+            OPEN was FOR INPUT AS #f
             DO UNTIL EOF(f)
                 LINE INPUT #f, row
-                IF LEFT$(row, LEN(key) + 1) <> key + "=" AND row <> "" THEN all = all + row + CHR$(10)
+                IF arcIsRowOf%(row, key) = 0 AND row <> "" THEN all = all + row + CHR$(10)
             LOOP
             CLOSE #f
         END IF
         f = FREEFILE
         OPEN file FOR OUTPUT AS #f
-        PRINT #f, all + key + "=" + LTRIM$(STR$(value))
+        PRINT #f, all + arcSaveKey$(key) + "=" + LTRIM$(STR$(value))
         CLOSE #f
     CATCH e
         ' a disk that cannot be written to does not stop the game
@@ -1651,12 +1685,13 @@ FUNCTION GameLoad# (key AS STRING, OPTIONAL otherwise AS DOUBLE = 0)
     GameLoad# = otherwise
     file = arcSaveFile$(0)
     IF file = "" THEN EXIT FUNCTION
+    file = arcSavedIn$(file)
     IF _FILEEXISTS(file) = 0 THEN EXIT FUNCTION
     f = FREEFILE
     OPEN file FOR INPUT AS #f
     DO UNTIL EOF(f)
         LINE INPUT #f, row
-        IF LEFT$(row, LEN(key) + 1) = key + "=" THEN GameLoad# = VAL(MID$(row, LEN(key) + 2))
+        IF arcIsRowOf%(row, key) THEN GameLoad# = VAL(MID$(row, _INSTRREV(row, "=") + 1))
     LOOP
     CLOSE #f
 END FUNCTION
@@ -1690,6 +1725,7 @@ END FUNCTION
 ' Shows the frame that is ready and waits for the next one.
 SUB arcFinish
     DIM i AS LONG, n AS LONG, x AS LONG, y AS LONG, k AS SINGLE, w AS LONG, h AS LONG
+    arcDropSheet
     _DEST arcgCanvas
     arcDrawEffects
     arcgShakeX = 0: arcgShakeY = 0
@@ -1704,9 +1740,9 @@ SUB arcFinish
     _PUTIMAGE (x, y)-(x + arcgPutW - 1, y + arcgPutH - 1), arcgCanvas, 0
     FOR i = 1 TO arcgWordN
         n = arcStrip&(arcgwText(i), arcTextPx&(arcgwSize(i)), arcgwInk(i))
-        x = arcgPutX + CLNG(arcgwX(i) * k) - arcgfPx(arcgiFont(n)) \ 2
+        x = arcgPutX + CLNG(arcgwX(i) * k) - arcgiPx(n) \ 2
         ' the capitals stand where the 8x8 letters would
-        y = arcgPutY + CLNG((arcgwY(i) + 7 * arcgwSize(i)) * k) - arcgfBase(arcgiFont(n))
+        y = arcgPutY + CLNG((arcgwY(i) + 7 * arcgwSize(i)) * k) - arcgiBase(n)
         _PUTIMAGE (x, y), arcgiImg(n), 0
     NEXT
     arcgWordN = 0
@@ -1943,7 +1979,7 @@ END FUNCTION
 
 ' The colours of the letters of PictureArt, and of GameColor.
 SUB arcLetters
-    DIM i AS LONG, c AS LONG
+    DIM i AS LONG
     arcgLettersSet = -1
     arcgLetter(107) = _RGB32(20, 18, 32) ' k
     arcgLetter(119) = _RGB32(250, 250, 245) ' w
@@ -2000,6 +2036,33 @@ END FUNCTION
 FUNCTION arcLoadImage& (file AS STRING)
     IF _FILEEXISTS(file) THEN arcLoadImage& = _LOADIMAGE(file, 32)
 END FUNCTION
+
+' The image of a sheet, which is kept until the next frame is shown: a game cuts many
+' pictures out of the same one. A file that has changed since is loaded again.
+FUNCTION arcSheetImage& (file AS STRING)
+    DIM f AS LONG, b AS STRING, e AS LONG
+    IF _FILEEXISTS(file) = 0 THEN EXIT FUNCTION
+    f = FREEFILE
+    TRY
+        OPEN file FOR BINARY ACCESS READ AS #f
+        b = SPACE$(LOF(f))
+        GET #f, 1, b
+        CLOSE #f
+    CATCH e
+        b = "" ' _LOADIMAGE says whether it can be read
+        CLOSE #f
+    END TRY
+    IF arcgCutImg >= -1 OR file <> arcgCutFile OR b <> arcgCutBytes THEN
+        arcDropSheet
+        arcgCutImg = arcLoadImage&(file): arcgCutFile = file: arcgCutBytes = b
+    END IF
+    arcSheetImage& = arcgCutImg
+END FUNCTION
+
+SUB arcDropSheet
+    IF arcgCutImg < -1 THEN _FREEIMAGE arcgCutImg
+    arcgCutImg = 0: arcgCutBytes = ""
+END SUB
 
 SUB arcMissing (name$, w AS LONG, h AS LONG)
     DIM img AS LONG, was AS LONG
@@ -2118,7 +2181,8 @@ SUB arcBox (s AS Sprite, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE)
     DIM p AS LONG, big AS SINGLE, a AS SINGLE, b AS SINGLE
     p = s.arcPic
     IF p > 0 THEN IF arcgpName(p) <> s.pic THEN p = 0
-    IF p = 0 THEN p = arcPicture&(s.pic): s.arcPic = p
+    ' another picture starts its animation, here as in arcPicOf
+    IF p = 0 THEN p = arcPicture&(s.pic): s.arcPic = p: s.arcSince = arcgFrame
     big = s.size
     IF big = 0 THEN big = 1
     IF p > 0 THEN
@@ -2161,6 +2225,16 @@ SUB arcSlide (s AS Sprite, dx AS SINGLE, dy AS SINGLE, ledges AS LONG)
     DIM x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE, sx AS SINGLE, sy AS SINGLE, foot AS SINGLE, stopped AS LONG
     s.hitWall = 0: s.hitTop = 0: s.onGround = 0
     IF arcgRows = 0 OR arcgCell = 0 THEN s.x = s.x + dx: s.y = s.y + dy: EXIT SUB
+    ' a sprite that was mirrored since may have its box in a wall: it goes back out
+    arcBox s, x1, y1, x2, y2
+    r1 = INT((y1 + .01) / arcgCell): r2 = INT((y2 - .01) / arcgCell)
+    c1 = INT((x1 + .01) / arcgCell): c2 = INT((x2 - .01) / arcgCell)
+    IF c2 > c1 THEN
+        FOR r = r1 TO r2
+            IF arcKindAt&(c2, r) = 1 AND arcKindAt&(c1, r) <> 1 THEN s.x = s.x - (x2 - c2 * arcgCell): EXIT FOR
+            IF arcKindAt&(c1, r) = 1 AND arcKindAt&(c2, r) <> 1 THEN s.x = s.x + ((c1 + 1) * arcgCell - x1): EXIT FOR
+        NEXT
+    END IF
     n = INT(ABS(dx) / (arcgCell / 2))
     IF INT(ABS(dy) / (arcgCell / 2)) > n THEN n = INT(ABS(dy) / (arcgCell / 2))
     n = n + 1
@@ -2218,26 +2292,28 @@ FUNCTION arcTileUnder% (s AS Sprite, letters AS STRING, r AS LONG, c AS LONG)
 END FUNCTION
 
 ' For every tile, the number of steps to the tile c, r; -1 without a way. Gives where
-' they start in arcgWay. The ways to the last four places are kept.
+' they start in arcgWay. The ways to the last 16 places are kept.
 FUNCTION arcWayTo& (c AS LONG, r AS LONG)
     DIM i AS LONG, best AS LONG, n AS LONG, at AS LONG, head AS LONG, tail AS LONG, t AS LONG, d AS LONG, j AS LONG, tc AS LONG
     n = arcgRows * arcgCols
     IF n <> arcgWaySize THEN
-        REDIM arcgWay(4 * n) AS LONG, arcgQueue(n) AS LONG
+        REDIM arcgWay(n) AS LONG, arcgQueue(n) AS LONG
         arcgWaySize = n
-        FOR i = 1 TO 4: arcgWayAge(i) = -1: NEXT
+        FOR i = 1 TO 16: arcgWayAge(i) = -1: NEXT
     END IF
     best = 1
-    FOR i = 1 TO 4
+    FOR i = 1 TO 16
         IF arcgWayAge(i) = arcgMapAge AND arcgWayTo(i) = r * arcgCols + c THEN
             arcgWayUsed(i) = arcgFrame
             arcWayTo& = (i - 1) * n
             EXIT FUNCTION
         END IF
+        IF arcgWayAge(i) <> arcgMapAge THEN arcgWayUsed(i) = -1 ' of a map that has changed
         IF arcgWayUsed(i) < arcgWayUsed(best) THEN best = i
     NEXT
     arcgWayAge(best) = arcgMapAge: arcgWayTo(best) = r * arcgCols + c: arcgWayUsed(best) = arcgFrame
     at = (best - 1) * n
+    IF UBOUND(arcgWay) < at + n THEN REDIM _PRESERVE arcgWay(at + n) AS LONG
     FOR i = at TO at + n - 1: arcgWay(i) = -1: NEXT
     arcgQueue(0) = r * arcgCols + c: tail = 1
     arcgWay(at + arcgQueue(0)) = 0
@@ -2535,13 +2611,28 @@ FUNCTION arcSongSound& (song AS LONG, tempo AS SINGLE)
     IF _FILEEXISTS(file) THEN KILL file
 END FUNCTION
 
-' A name for a file of a moment that is not there yet.
+' An empty file of a moment, with a name that no other program has, also one that asks at
+' the same time.
 FUNCTION arcTempFile$ (ending AS STRING)
-    DIM i AS LONG, file AS STRING
-    DO
-        i = i + 1
-        file = _DIR$("temp") + "arcadebox" + HEX$(CLNG(TIMER * 100)) + "-" + HEX$(i) + ending
-    LOOP WHILE _FILEEXISTS(file)
+    DIM i AS LONG, e AS LONG, f AS LONG, mine AS LONG, claim AS STRING, file AS STRING
+    FOR i = 1 TO 1000
+        claim = _DIR$("temp") + "arcadebox" + HEX$(CLNG(TIMER * 100)) + "-" + HEX$(i)
+        file = claim + ending: mine = 0
+        TRY
+            MKDIR claim ' only one program can: another one gets an error here
+            mine = -1
+            IF _FILEEXISTS(file) THEN
+                mine = 1
+            ELSE
+                f = FREEFILE
+                OPEN file FOR OUTPUT AS #f: CLOSE #f
+            END IF
+            RMDIR claim
+        CATCH e
+            ' the name of another program, or a disk that cannot be written to
+        END TRY
+        IF mine = -1 THEN EXIT FOR
+    NEXT
     arcTempFile$ = file
 END FUNCTION
 
@@ -2587,7 +2678,7 @@ FUNCTION arcInstrumentAt& (name$, make AS LONG)
     FOR i = 1 TO arcgInsN
         IF arcgeName(i) = s THEN arcInstrumentAt& = i: EXIT FUNCTION
     NEXT
-    IF make = 0 OR arcgInsN = 64 THEN EXIT FUNCTION
+    IF make = 0 THEN EXIT FUNCTION
     t = arcBuiltin$(s)
     IF t = "" THEN EXIT FUNCTION
     arcgInsN = arcgInsN + 1
@@ -3083,11 +3174,19 @@ END SUB
 FUNCTION arcTuneAt& (tune$, make AS LONG)
     DIM u AS LONG
     FOR u = 1 TO arcgTuneN
-        IF arcguName(u) = tune$ THEN arcTuneAt& = u: EXIT FUNCTION
+        IF arcguName(u) = tune$ THEN
+            IF make THEN arcguCleared(u) = 0
+            arcTuneAt& = u
+            EXIT FUNCTION
+        END IF
     NEXT
-    IF make = 0 OR arcgTuneN = 16 THEN EXIT FUNCTION
-    arcgTuneN = arcgTuneN + 1: u = arcgTuneN
-    arcguName(u) = tune$: arcguTempo(u) = 120: arcguSpeed(u) = 4
+    IF make = 0 THEN EXIT FUNCTION
+    FOR u = 1 TO arcgTuneN ' the place of a tune that was cleared
+        IF arcguCleared(u) THEN EXIT FOR
+    NEXT
+    IF u > 16 THEN EXIT FUNCTION
+    IF u > arcgTuneN THEN arcgTuneN = u
+    arcguName(u) = tune$: arcguCleared(u) = 0: arcguTempo(u) = 120: arcguSpeed(u) = 4
     arcguOrder(u) = "": arcguLoop(u) = 1: arcguChans(u) = 0
     arcTuneAt& = u
 END FUNCTION
@@ -3098,7 +3197,7 @@ FUNCTION arcPatternAt& (u AS LONG, pattern AS LONG, make AS LONG)
     FOR q = 1 TO arcgPatN
         IF arcgqTune(q) = u AND arcgqNum(q) = pattern THEN arcPatternAt& = q: EXIT FUNCTION
     NEXT
-    IF make = 0 OR arcgPatN = 256 OR pattern < 1 THEN EXIT FUNCTION
+    IF make = 0 OR arcgPatN = 256 OR pattern < 1 OR pattern > 32767 THEN EXIT FUNCTION
     arcgPatN = arcgPatN + 1: q = arcgPatN
     arcgqTune(q) = u: arcgqNum(q) = pattern: arcgqRows(q) = 0: arcgqCells(q) = ""
     arcPatternAt& = q
@@ -3199,7 +3298,7 @@ END SUB
 
 ' Plays the next row of the tune of a player, and finds the one after it.
 SUB arcTuneRow (pl AS LONG)
-    DIM u AS LONG, q AS LONG, ch AS LONG, at AS LONG, v AS LONG, rows AS LONG, jumpTo AS LONG, order AS STRING
+    DIM u AS LONG, q AS LONG, ch AS LONG, at AS LONG, v AS LONG, rows AS LONG, jumpTo AS LONG, order AS STRING, cells AS STRING
     DIM note AS LONG, ins AS LONG, vol AS LONG, fx AS LONG, arg AS SINGLE, beat AS SINGLE, rate AS SINGLE
     u = arcgyTune(pl): rate = arcgyRate(pl)
     order = arcOrderOf$(u)
@@ -3211,16 +3310,18 @@ SUB arcTuneRow (pl AS LONG)
         IF arcgqRows(q) > 0 THEN rows = arcgqRows(q)
     END IF
     beat = rate * 60 / arcgyTempo(pl)
+    ' the row alone: every MID$ of a long pattern would take the time of all of it
+    IF q THEN cells = MID$(arcgqCells(q), arcgyRow(pl) * 96 + 1, 96)
     FOR ch = 1 TO 8
         v = (pl - 1) * 24 + 8 + ch
         arcgmBendBy(v) = 0: arcgmGlideBy(v) = 0: arcgmArpA(v) = 0: arcgmArpB(v) = 0: arcgmVib(v) = 0
         note = 0: ins = 0: vol = -1: fx = 0: arg = 0
         IF q THEN
             IF arcgyRow(pl) < arcgqRows(q) THEN
-                at = (arcgyRow(pl) * 8 + ch - 1) * 12 + 1
-                note = CVI(MID$(arcgqCells(q), at, 2)): ins = CVI(MID$(arcgqCells(q), at + 2, 2))
-                vol = CVI(MID$(arcgqCells(q), at + 4, 2)): fx = CVI(MID$(arcgqCells(q), at + 6, 2))
-                arg = CVS(MID$(arcgqCells(q), at + 8, 4))
+                at = (ch - 1) * 12 + 1
+                note = CVI(MID$(cells, at, 2)): ins = CVI(MID$(cells, at + 2, 2))
+                vol = CVI(MID$(cells, at + 4, 2)): fx = CVI(MID$(cells, at + 6, 2))
+                arg = CVS(MID$(cells, at + 8, 4))
             END IF
         END IF
         IF vol >= 0 THEN arcgyVol(pl, ch) = vol / 100: arcgmVol(v) = vol / 100
@@ -3277,7 +3378,7 @@ END SUB
 SUB arcMML (u AS LONG, mml$)
     DIM part AS STRING, p AS LONG, c AS LONG, i AS LONG, k AS LONG, n AS LONG, ch AS LONG, g AS LONG, a AS LONG, b AS LONG
     DIM octave AS LONG, deflen AS LONG, tick AS LONG, key AS LONG, d AS LONG, vol AS LONG, ins AS LONG
-    DIM tie AS LONG, last AS LONG, sounding AS LONG, ends AS LONG, rows AS LONG, q AS LONG, r AS LONG, at AS LONG
+    DIM tie AS LONG, last AS LONG, sounding AS LONG, ends AS LONG, rows AS LONG, q AS LONG, r AS LONG, at AS LONG, first AS LONG, turns AS LONG
     DIM cells AS STRING, empty AS STRING
     REDIM eTick(1 TO 20000) AS LONG, eCh(1 TO 20000) AS LONG, eNote(1 TO 20000) AS LONG, eIns(1 TO 20000) AS LONG
     REDIM eVol(1 TO 20000) AS LONG, eFx(1 TO 20000) AS LONG, eArg(1 TO 20000) AS SINGLE
@@ -3289,7 +3390,7 @@ SUB arcMML (u AS LONG, mml$)
         p = c + 1
         IF ch = 8 THEN EXIT DO
         ch = ch + 1
-        octave = 4: deflen = 48: tick = 0: vol = -1: ins = 0: tie = 0: last = -1: sounding = 0
+        octave = 4: deflen = 48: tick = 0: vol = 100: ins = 0: tie = 0: last = -1: sounding = 0: first = 0
         i = 1
         DO WHILE i <= LEN(part)
             k = ASC(part, i)
@@ -3311,6 +3412,7 @@ SUB arcMML (u AS LONG, mml$)
                     d = arcMMLLength&(part, i, deflen)
                     IF tie = 0 OR key <> last OR sounding = 0 THEN
                         IF n < 20000 THEN n = n + 1: eTick(n) = tick: eCh(n) = ch: eNote(n) = key: eIns(n) = ins: eVol(n) = vol: eFx(n) = 0: eArg(n) = 0
+                        IF first = 0 THEN first = n
                     END IF
                     tie = 0: last = key: sounding = -1
                     tick = tick + d
@@ -3331,6 +3433,7 @@ SUB arcMML (u AS LONG, mml$)
                         arcguTempo(u) = a
                     ELSEIF n < 20000 THEN
                         n = n + 1: eTick(n) = tick: eCh(n) = ch: eNote(n) = 0: eIns(n) = 0: eVol(n) = -1: eFx(n) = 116: eArg(n) = a
+                        turns = -1
                     END IF
                 CASE 118: vol = arcWithin!(arcMMLNumber&(part, i, 15) * 100 / 15, 0, 100) ' v
                 CASE 64 ' @name
@@ -3339,6 +3442,8 @@ SUB arcMML (u AS LONG, mml$)
                         IF ASC(part, i) <= 32 THEN EXIT DO
                         i = i + 1
                     LOOP
+                    ' when the tune loops, the notes before it are a square again
+                    IF ins = 0 AND first > 0 THEN eIns(first) = arcInstrumentAt&("square", -1)
                     ins = arcInstrumentAt&(MID$(part, a, i - a), -1)
                 CASE 38: tie = -1 ' &
             END SELECT
@@ -3378,6 +3483,8 @@ SUB arcMML (u AS LONG, mml$)
             IF eFx(k) > 0 THEN MID$(cells, at + 6, 2) = MKI$(eFx(k)): MID$(cells, at + 8, 4) = MKS$(eArg(k))
         END IF
     NEXT
+    ' a tempo that changes on the way starts again with the tune
+    IF turns THEN MID$(cells, 7, 2) = MKI$(116): MID$(cells, 9, 4) = MKS$(arcguTempo(u))
     q = arcPatternAt&(u, 1, -1)
     IF q = 0 THEN EXIT SUB
     arcgqCells(q) = cells: arcgqRows(q) = rows
@@ -3417,7 +3524,7 @@ END FUNCTION
 ' The file of GameSave, in the user's folder for such files; make = -1 makes the
 ' folder. "" when there is none.
 FUNCTION arcSaveFile$ (make AS LONG)
-    DIM folder AS STRING, s AS STRING, i AS LONG, c AS LONG, e AS LONG, parts AS STRING, p AS LONG
+    DIM folder AS STRING, e AS LONG, parts AS STRING, p AS LONG
     IF INSTR(_OS$, "WINDOWS") THEN
         folder = ENVIRON$("APPDATA")
         parts = "arcadebox|"
@@ -3447,13 +3554,61 @@ FUNCTION arcSaveFile$ (make AS LONG)
             IF folder = "" THEN EXIT FUNCTION
         END IF
     LOOP
-    FOR i = 1 TO LEN(arcgTitle) ' the title without what a file name may not hold
+    arcSaveFile$ = folder + "/" + arcSaveName$ + arcSaveMark$ + ".save"
+END FUNCTION
+
+' The title without what a file name may not hold, 80 bytes at most.
+FUNCTION arcSaveName$
+    DIM s AS STRING, i AS LONG, c AS LONG
+    FOR i = 1 TO LEN(arcgTitle)
         c = ASC(arcgTitle, i)
         IF c < 32 OR INSTR("\/:*?" + CHR$(34) + "<>|.", CHR$(c)) > 0 THEN s = s + "_" ELSE s = s + CHR$(c)
     NEXT
     s = RTRIM$(LEFT$(s, 80))
     IF s = "" THEN s = "game"
-    arcSaveFile$ = folder + "/" + s + ".save"
+    arcSaveName$ = s
+END FUNCTION
+
+' What sets the file of a title that could not be its name as it is apart from the
+' files of titles that look the same then; "" for the others.
+FUNCTION arcSaveMark$
+    DIM i AS LONG, h AS LONG
+    IF arcgTitle = "" OR arcSaveName$ = arcgTitle THEN EXIT FUNCTION
+    FOR i = 1 TO LEN(arcgTitle)
+        h = (h * 31 + ASC(arcgTitle, i)) MOD 16777213
+    NEXT
+    arcSaveMark$ = "-" + RIGHT$("00000" + HEX$(h), 6)
+END FUNCTION
+
+' Where the values are now: up to 0.3.0 the file had no mark in its name.
+FUNCTION arcSavedIn$ (file AS STRING)
+    arcSavedIn$ = file
+    IF _FILEEXISTS(file) = 0 THEN arcSavedIn$ = LEFT$(file, LEN(file) - 5 - LEN(arcSaveMark$)) + ".save"
+END FUNCTION
+
+' A key as it stands in the file: = and line ends, which part keys and rows there, are
+' written as CHR$(1) and a letter.
+FUNCTION arcSaveKey$ (key AS STRING)
+    DIM i AS LONG, s AS STRING
+    FOR i = 1 TO LEN(key)
+        SELECT CASE ASC(key, i)
+            CASE 1: s = s + CHR$(1) + "A"
+            CASE 10: s = s + CHR$(1) + "J"
+            CASE 13: s = s + CHR$(1) + "M"
+            CASE 61: s = s + CHR$(1) + "E"
+            CASE ELSE: s = s + MID$(key, i, 1)
+        END SELECT
+    NEXT
+    arcSaveKey$ = s
+END FUNCTION
+
+' Whether a row of the file is the one of this key. Up to 0.3.0 a key with = stood
+' there as it is: behind the = of the row there is only a number.
+FUNCTION arcIsRowOf% (row AS STRING, key AS STRING)
+    DIM s AS STRING
+    s = arcSaveKey$(key) + "="
+    IF INSTR(key, "=") > 0 AND LEFT$(row, LEN(key) + 1) = key + "=" THEN s = key + "="
+    arcIsRowOf% = (LEFT$(row, LEN(s)) = s AND INSTR(LEN(s) + 1, row, "=") = 0)
 END FUNCTION
 
 '--- text ---
@@ -3525,13 +3680,18 @@ SUB arcDropFonts
     NEXT
     arcgStripN = 0
     FOR i = 1 TO arcgFontN
-        IF arcgfMain(i) >= 32 THEN _FREEFONT arcgfMain(i)
-        IF arcgfThai(i) >= 32 THEN _FREEFONT arcgfThai(i)
+        arcFreeFont i
     NEXT
     arcgFontN = 0: arcgFontLooked = 0
 END SUB
 
-' A text as an image of its own, at px pixels. The last 64 are kept.
+SUB arcFreeFont (n AS LONG)
+    IF arcgfMain(n) >= 32 THEN _FREEFONT arcgfMain(n)
+    IF arcgfThai(n) >= 32 THEN _FREEFONT arcgfThai(n)
+END SUB
+
+' A text as an image of its own, at px pixels. The last 64 are kept, and up to 256 while
+' more than that are drawn in a frame.
 FUNCTION arcStrip& (s AS STRING, px AS LONG, ink AS _UNSIGNED LONG)
     DIM i AS LONG, best AS LONG
     FOR i = 1 TO arcgStripN
@@ -3539,35 +3699,38 @@ FUNCTION arcStrip& (s AS STRING, px AS LONG, ink AS _UNSIGNED LONG)
             IF arcgiText(i) = s THEN arcgiUsed(i) = arcgFrame: arcStrip& = i: EXIT FUNCTION
         END IF
     NEXT
-    i = arcFontAt&(px)
-    IF arcgStripN < 64 THEN
+    best = 1
+    FOR i = 2 TO arcgStripN
+        IF arcgiUsed(i) < arcgiUsed(best) THEN best = i
+    NEXT
+    IF arcgStripN < 64 OR (arcgStripN < 256 AND arcgiUsed(best) >= arcgFrame - 1) THEN
         arcgStripN = arcgStripN + 1: best = arcgStripN
     ELSE
-        best = 1
-        FOR i = 2 TO 64
-            IF arcgiUsed(i) < arcgiUsed(best) THEN best = i
-        NEXT
         _FREEIMAGE arcgiImg(best)
     END IF
     arcgiText(best) = s: arcgiPx(best) = px: arcgiInk(best) = ink: arcgiUsed(best) = arcgFrame
-    arcgiFont(best) = arcFontAt&(px)
+    arcgiFont(best) = arcFontAt&(px): arcgiBase(best) = arcgfBase(arcgiFont(best))
     arcDrawStrip best
     arcStrip& = best
 END FUNCTION
 
 ' The font at px pixels: one for Latin letters and one for Thai. 8 sizes are kept.
 FUNCTION arcFontAt& (px AS LONG)
-    DIM i AS LONG
+    DIM i AS LONG, best AS LONG
+    best = 1
     FOR i = 1 TO arcgFontN
-        IF arcgfPx(i) = px THEN arcFontAt& = i: EXIT FUNCTION
+        IF arcgfPx(i) = px THEN arcgfUsed(i) = arcgFrame: arcFontAt& = i: EXIT FUNCTION
+        IF arcgfUsed(i) < arcgfUsed(best) THEN best = i
     NEXT
     IF arcgFontLooked = 0 THEN arcFindFonts
     IF arcgFontN = 8 THEN
-        arcDropFonts
-        arcFindFonts
+        i = best
+        arcFreeFont i
+    ELSE
+        arcgFontN = arcgFontN + 1
+        i = arcgFontN
     END IF
-    arcgFontN = arcgFontN + 1
-    i = arcgFontN
+    arcgfUsed(i) = arcgFrame
     arcgfPx(i) = px: arcgfThai(i) = 0
     arcOpenFont arcgFontFile, px, arcgfMain(i), arcgfCell(i)
     IF arcgfMain(i) < 32 THEN
@@ -3682,7 +3845,7 @@ END SUB
 SUB arcMeasure (n AS LONG)
     DIM top AS LONG, bottom AS LONG, high AS LONG, low AS LONG
     arcInkRows n, 72, top, bottom
-    arcgfTop(n) = top: arcgfBase(n) = bottom + 1: arcgfLift(n) = 0
+    arcgfBase(n) = bottom + 1: arcgfLift(n) = 0
     IF arcgfMain(n) < 32 THEN EXIT SUB
     arcInkRows n, &HE48, top, bottom
     arcInkRows n, &HE35, high, low
@@ -3853,6 +4016,7 @@ SUB arcDrawStrip (n AS LONG)
         LOOP
         IF pass = 1 THEN _FREEIMAGE img
     NEXT
+    _FONT 16, img ' the copy would hold on to the font, which could not be freed
     arcgiImg(n) = _COPYIMAGE(img, 33)
     _FREEIMAGE img
 END SUB
