@@ -80,6 +80,10 @@ qb run examples/showcase.bas
     <td width="33%" align="center"><img src="docs/images/shooter.png" width="100%" alt="shooter"><br><b><a href="examples/shooter.bas">shooter</a></b><br>Waves, lives and a best score</td>
     <td width="33%" align="center"><img src="docs/images/maze.png" width="100%" alt="maze"><br><b><a href="examples/maze.bas">maze</a></b><br>Two players against two ghosts</td>
   </tr>
+  <tr>
+    <td width="33%" align="center"><img src="docs/images/music.png" width="100%" alt="music"><br><b><a href="examples/music.bas">music</a></b><br>A tune, sounds made from numbers, and a piano on the keys</td>
+    <td width="33%" align="center"><img src="docs/images/songs.png" width="100%" alt="songs"><br><b><a href="examples/songs.bas">songs</a></b><br>Three songs that keep their speed in slow motion</td>
+  </tr>
 </table>
 
 ## The statements

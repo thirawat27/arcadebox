@@ -77,6 +77,10 @@ qb run examples/showcase.bas
     <td width="33%" align="center"><img src="docs/images/shooter.png" width="100%" alt="shooter"><br><b><a href="examples/shooter.bas">shooter</a></b><br>ศัตรูเป็นระลอก ชีวิต และคะแนนสูงสุด</td>
     <td width="33%" align="center"><img src="docs/images/maze.png" width="100%" alt="maze"><br><b><a href="examples/maze.bas">maze</a></b><br>ผู้เล่นสองคนหนีผีสองตัว</td>
   </tr>
+  <tr>
+    <td width="33%" align="center"><img src="docs/images/music.png" width="100%" alt="music"><br><b><a href="examples/music.bas">music</a></b><br>เพลงประกอบ เสียงที่สร้างจากตัวเลข และเปียโนบนคีย์บอร์ด</td>
+    <td width="33%" align="center"><img src="docs/images/songs.png" width="100%" alt="songs"><br><b><a href="examples/songs.bas">songs</a></b><br>เพลงสามเพลง เกมช้าลงแต่เพลงไม่ช้าตาม</td>
+  </tr>
 </table>
 
 ## คำสั่ง
