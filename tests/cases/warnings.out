@@ -1,0 +1,26 @@
+colour FFFAFAF5
+step 1: 0
+colour FFFAFAF5
+step 2: 8
+  no picture "heor"
+  no picture "Hero"
+  no picture "gras"
+  no sound "coinn"
+  no key "lefft"
+  no key "pad z"
+  no colour "redd"
+  no song "sogn"
+colour FFFAFAF5
+step 3: 0
+right names: 0
+more than 8 are not kept: 8
+  no file "no-such-song.ogg"
+  no file "no-such-font.ttf"
+  no picture "sky"
+  no picture "bang"
+  no note "H4"
+  no instrument "piano"
+  no song "none"
+  no tune "none"
+shown FF401010 FF401010 FF000000 FF000000
+gone FF000000

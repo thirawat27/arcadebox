@@ -65,9 +65,10 @@ DIM SHARED arcgWinW AS LONG, arcgWinH AS LONG, arcgFull AS LONG, arcgWantFull AS
 DIM SHARED arcgPutX AS LONG, arcgPutY AS LONG, arcgPutW AS LONG, arcgPutH AS LONG
 DIM SHARED arcgFrame AS LONG, arcgBack AS _UNSIGNED LONG, arcgScaleAsked AS LONG
 arcgBack = &HFF000000~&
+DIM SHARED arcgWarn AS LONG, arcgWarnN AS LONG, arcgWarnText(1 TO 8) AS STRING ' GameWarnings
 
 ' keys, mouse and game controllers
-DIM SHARED arcgDownN AS LONG, arcgDown(1 TO 32) AS LONG
+DIM SHARED arcgDownN AS LONG, arcgDown(1 TO 32) AS LONG, arcgDownAs(1 TO 32) AS LONG, arcgDownTill(1 TO 32) AS LONG
 DIM SHARED arcgHitN AS LONG, arcgHit(1 TO 32) AS LONG
 DIM SHARED arcgActN AS LONG, arcgActName(1 TO 64) AS STRING, arcgActKeys(1 TO 64) AS STRING
 DIM SHARED arcgJumps AS LONG, arcgTwo AS LONG
@@ -255,6 +256,14 @@ SUB GameFullScreen (OPTIONAL on AS LONG = -1)
     arcgWantFull = (on <> 0)
 END SUB
 
+' Shows on the window which names the game asks for and arcadebox does not know: a
+' picture, sound, song, tune, key or colour that is written wrong, a file that is
+' not there. Without it such a name does nothing. Call it before all else, while you
+' write the game, and take it out when it is ready; 0 turns it off again.
+SUB GameWarnings (OPTIONAL on AS LONG = -1)
+    arcgWarn = (on <> 0): arcgWarnN = 0
+END SUB
+
 ' A whole number from lowest to highest, both included: RandomFrom(1, 6) is a die.
 FUNCTION RandomFrom& (lowest AS LONG, highest AS LONG)
     RandomFrom& = lowest + INT(RND * (highest - lowest + 1))
@@ -288,7 +297,7 @@ FUNCTION GameColor~& (colour AS STRING)
         CASE "tan": c = 116
         CASE "grey", "gray": c = 100
         CASE "silver": c = 115
-        CASE ELSE: c = 119
+        CASE ELSE: c = 119: arcWarn "colour", colour
     END SELECT
     IF arcgLettersSet = 0 THEN arcLetters
     IF dark THEN c = c - 32
@@ -420,6 +429,7 @@ SUB PictureFile (name$, file AS STRING, OPTIONAL frames AS LONG = 1, OPTIONAL sp
         arcAddPicture name$, img, _WIDTH(img) \ n, _HEIGHT(img), n, speed
     ELSE
         arcMissing name$, 16, 16
+        arcWarnFile file
     END IF
 END SUB
 
@@ -434,6 +444,7 @@ SUB PictureSheet (name$, file AS STRING, cellW AS LONG, cellH AS LONG, first AS 
     IF img < -1 THEN across = _WIDTH(img) \ cellW
     IF across < 1 THEN
         arcMissing name$, cellW, cellH
+        arcWarnFile file
         EXIT SUB
     END IF
     strip = _NEWIMAGE(cellW * n, cellH, 32)
@@ -476,7 +487,8 @@ END FUNCTION
 SUB GamePicture (name$, x AS SINGLE, y AS SINGLE, OPTIONAL size AS SINGLE = 1)
     DIM p AS LONG
     p = arcPicture&(name$)
-    IF p THEN arcPaint p, arcFrameNow&(p, 0, 0), CLNG(x), CLNG(y), CLNG(arcgpW(p) * size), CLNG(arcgpH(p) * size), 0
+    IF p = 0 THEN arcWarn "picture", name$: EXIT SUB
+    arcPaint p, arcFrameNow&(p, 0, 0), CLNG(x), CLNG(y), CLNG(arcgpW(p) * size), CLNG(arcgpH(p) * size), 0
 END SUB
 
 ' Draws a picture again and again across the foot of the window, behind everything
@@ -486,7 +498,7 @@ END SUB
 SUB Backdrop (name$, OPTIONAL speed AS SINGLE = 0, OPTIONAL drift AS SINGLE = 0, OPTIONAL fill AS LONG = 0)
     DIM p AS LONG, x AS LONG, y AS LONG, f AS LONG
     p = arcPicture&(name$)
-    IF p = 0 THEN EXIT SUB
+    IF p = 0 THEN arcWarn "picture", name$: EXIT SUB
     f = arcFrameNow&(p, 0, 0)
     x = -(CLNG(arcgCamX * speed + arcgFrame * drift) MOD arcgpW(p))
     IF x > 0 THEN x = x - arcgpW(p)
@@ -765,16 +777,18 @@ END FUNCTION
 ' starts at 1.  hit = shot.TouchesAny(enemy())
 FUNCTION Sprite_TouchesAny& (s AS Sprite, others() AS Sprite)
     DIM i AS LONG, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE
-    DIM ox1 AS SINGLE, oy1 AS SINGLE, ox2 AS SINGLE, oy2 AS SINGLE
+    DIM ox1 AS SINGLE, oy1 AS SINGLE, ox2 AS SINGLE, oy2 AS SINGLE, first AS LONG, p AS LONG
     IF s.hidden <> 0 OR s.pic = "" THEN EXIT FUNCTION
     arcBox s, x1, y1, x2, y2
-    FOR i = LBOUND(others) TO UBOUND(others)
-        IF i > 0 THEN
-            IF others(i).hidden = 0 THEN
-                IF others(i).pic <> "" THEN
-                    arcBox others(i), ox1, oy1, ox2, oy2
-                    IF x1 < ox2 AND ox1 < x2 AND y1 < oy2 AND oy1 < y2 THEN Sprite_TouchesAny& = i: EXIT FUNCTION
-                END IF
+    first = LBOUND(others)
+    IF first < 1 THEN first = 1
+    FOR i = first TO UBOUND(others)
+        IF others(i).hidden = 0 THEN
+            IF others(i).pic <> "" THEN
+                p = others(i).arcPic
+                IF p > 0 THEN IF arcgpName(p) <> others(i).pic THEN p = 0
+                IF p > 0 THEN arcBoxOf others(i), p, ox1, oy1, ox2, oy2 ELSE arcBox others(i), ox1, oy1, ox2, oy2
+                IF x1 < ox2 AND ox1 < x2 AND y1 < oy2 AND oy1 < y2 THEN Sprite_TouchesAny& = i: EXIT FUNCTION
             END IF
         END IF
     NEXT
@@ -862,6 +876,7 @@ SUB MapTile (letter AS STRING, picture AS STRING, OPTIONAL kind AS STRING = "")
     IF letter = "" THEN EXIT SUB
     c = ASC(letter)
     arcgTilePic(c) = arcPicture&(picture)
+    IF arcgTilePic(c) = 0 THEN arcWarn "picture", picture
     arcgTileKind(c) = 0
     IF LCASE$(kind) = "solid" THEN arcgTileKind(c) = 1
     IF LCASE$(kind) = "ledge" THEN arcgTileKind(c) = 2
@@ -1066,6 +1081,7 @@ END FUNCTION
 SUB GameFont (file AS STRING)
     DIM want AS STRING
     IF file <> "" AND _FILEEXISTS(file) THEN want = file
+    IF want <> file THEN arcWarnFile file
     IF want = arcgFontAsked THEN EXIT SUB
     arcgFontAsked = want
     arcDropFonts
@@ -1097,6 +1113,7 @@ END SUB
 SUB PlayPicture (name$, x AS SINGLE, y AS SINGLE)
     DIM p AS LONG
     p = arcPicture&(name$)
+    IF p = 0 THEN arcWarn "picture", name$
     IF p = 0 OR arcgShowN = arcgMaxShows THEN EXIT SUB
     arcgShowN = arcgShowN + 1
     arcgsX(arcgShowN) = x: arcgsY(arcgShowN) = y: arcgsPic(arcgShowN) = p: arcgsAge(arcgShowN) = 0
@@ -1163,7 +1180,7 @@ SUB GameSound (sound AS STRING, OPTIONAL volume AS SINGLE = 1)
         CASE "step": arcVoice 1, 900, 400, .15 * v, .04, 0
         CASE ELSE
             h = arcSoundOf&(sound)
-            IF h > 0 THEN _SNDPLAYCOPY h, arcUnit!(v)
+            IF h > 0 THEN _SNDPLAYCOPY h, arcUnit!(v) ELSE IF arcgWarn THEN IF _FILEEXISTS(sound) = 0 THEN arcWarn "sound", sound
     END SELECT
 END SUB
 
@@ -1176,7 +1193,7 @@ SUB GameMusic (file AS STRING, OPTIONAL volume AS SINGLE = .6)
         EXIT SUB
     END IF
     GameMusicOff
-    IF _FILEEXISTS(file) = 0 THEN EXIT SUB
+    IF _FILEEXISTS(file) = 0 THEN arcWarnFile file: EXIT SUB
     arcgMusic = _SNDOPEN(file, "STREAM")
     IF arcgMusic <= 0 THEN arcgMusic = 0: EXIT SUB
     arcgMusicFile = file: arcgMusicLoud = volume
@@ -1255,7 +1272,7 @@ SUB GameSong (name$, OPTIONAL tempo AS SINGLE = 120, OPTIONAL volume AS SINGLE =
         END IF
     END IF
     GameMusicOff
-    IF i = 0 THEN EXIT SUB
+    IF i = 0 THEN arcWarn "song", name$: EXIT SUB
     IF arcgnSound(i) < 1 THEN EXIT SUB
     arcgSong = i: arcgMusic = arcgnSound(i): arcgMusicLoud = volume
     _SNDVOL arcgMusic, arcUnit!(volume * arcgVolume)
@@ -1385,7 +1402,7 @@ END SUB
 SUB SoundSave (name$, file AS STRING)
     DIM i AS LONG
     i = arcInstrumentAt&(name$, -1)
-    IF i = 0 THEN EXIT SUB
+    IF i = 0 THEN arcWarn "sound", name$: EXIT SUB
     arcSilence 2
     arcgyRate(2) = 44100
     arcStartVoice 41, i, arcgeNote(i), 1, arcHeld&(i, 44100), 44100
@@ -1401,9 +1418,10 @@ SUB SynthNote (channel AS LONG, note$, OPTIONAL which$ = "", OPTIONAL seconds AS
     DIM i AS LONG, k AS SINGLE, held AS LONG
     IF channel < 1 OR channel > 8 THEN EXIT SUB
     k = arcKeyOf!(note$, -1)
-    IF k < 0 THEN EXIT SUB
+    IF k < 0 THEN arcWarn "note", note$: EXIT SUB
     IF which$ <> "" THEN arcgSynthIns(channel) = arcInstrumentAt&(which$, -1)
     i = arcgSynthIns(channel)
+    IF i = 0 THEN arcWarn "instrument", which$
     IF i = 0 THEN i = arcInstrumentAt&("square", -1): arcgSynthIns(channel) = i
     arcLive
     held = -1
@@ -1595,7 +1613,7 @@ SUB TunePlay (tune$, OPTIONAL volume AS SINGLE = .6, OPTIONAL again AS LONG = -1
     DIM u AS LONG
     u = arcTuneAt&(tune$, 0)
     GameMusicOff
-    IF u = 0 THEN EXIT SUB
+    IF u = 0 THEN arcWarn "tune", tune$: EXIT SUB
     arcLive
     arcTuneStart 1, u, again
     arcgyLoud(1) = arcUnit!(volume)
@@ -1629,7 +1647,7 @@ END FUNCTION
 SUB TuneSave (tune$, file AS STRING, OPTIONAL volume AS SINGLE = .6)
     DIM u AS LONG
     u = arcTuneAt&(tune$, 0)
-    IF u = 0 THEN EXIT SUB
+    IF u = 0 THEN arcWarn "tune", tune$: EXIT SUB
     arcSilence 2
     arcgyRate(2) = 44100
     arcTuneStart 2, u, 0
@@ -1642,7 +1660,7 @@ END SUB
 SUB SongSave (name$, file AS STRING, OPTIONAL tempo AS SINGLE = 120)
     DIM i AS LONG, n AS LONG
     i = arcSongAt&(name$)
-    IF i = 0 THEN EXIT SUB
+    IF i = 0 THEN arcWarn "song", name$: EXIT SUB
     n = arcMixSong&(i, arcWithin!(tempo, 20, 600))
     IF n > 0 THEN i = arcMixToWav%(file, n)
     REDIM arcgMix(0) AS SINGLE
@@ -1746,6 +1764,7 @@ SUB arcFinish
         _PUTIMAGE (x, y), arcgiImg(n), 0
     NEXT
     arcgWordN = 0
+    IF arcgWarnN THEN arcShowWarnings
     arcFeedSound
     arcFeedSynth
     _DISPLAY
@@ -1758,6 +1777,37 @@ SUB arcFinish
         w = _RESIZEWIDTH: h = _RESIZEHEIGHT
         IF arcgFull = 0 AND w >= 32 AND h >= 32 AND (w <> arcgWinW OR h <> arcgWinH) THEN arcgWinW = w: arcgWinH = h: arcNewScreen
     END IF
+END SUB
+
+' For GameWarnings: keeps that there is no kind$ called name$. Each once, the first 8.
+SUB arcWarn (kind$, name$)
+    IF arcgWarn = 0 OR name$ = "" THEN EXIT SUB
+    arcKeepWarning "no " + kind$ + " " + CHR$(34) + name$ + CHR$(34)
+END SUB
+
+SUB arcWarnFile (file AS STRING)
+    IF arcgWarn = 0 THEN EXIT SUB
+    IF _FILEEXISTS(file) THEN arcKeepWarning "cannot use the file " + CHR$(34) + file + CHR$(34) ELSE arcWarn "file", file
+END SUB
+
+SUB arcKeepWarning (s AS STRING)
+    DIM i AS LONG
+    FOR i = 1 TO arcgWarnN
+        IF arcgWarnText(i) = s THEN EXIT SUB
+    NEXT
+    IF arcgWarnN < 8 THEN arcgWarnN = arcgWarnN + 1: arcgWarnText(arcgWarnN) = s
+END SUB
+
+' The warnings at the foot of the window, the last one lowest.
+SUB arcShowWarnings
+    DIM i AS LONG, n AS LONG, y AS LONG
+    y = arcgWinH - arcgWarnN * 20
+    FOR i = 1 TO arcgWarnN
+        n = arcStrip&(arcgWarnText(i), 14, &HFFFFE060~&)
+        LINE (0, y)-(arcgiW(n) + 7, y + 19), &HFF401010~&, BF
+        _PUTIMAGE (4 - arcgiPx(n) \ 2, y + 15 - arcgiBase(n)), arcgiImg(n), 0
+        y = y + 20
+    NEXT
 END SUB
 
 ' Particles, animations that play once and rising texts, over the sprites.
@@ -1825,25 +1875,30 @@ SUB arcPoll
         k = arcgDown(i)
         up = (_KEYDOWN(k) = 0)
         IF up AND k >= 97 AND k <= 122 THEN up = (_KEYDOWN(k - 32) = 0)
-        IF up THEN arcgDown(i) = arcgDown(arcgDownN): arcgDownN = arcgDownN - 1 ELSE i = i + 1
+        IF k > &H40000000 THEN up = (arcgFrame >= arcgDownTill(i))
+        IF up THEN arcLetGo i ELSE i = i + 1
     LOOP
     arcgHitN = 0
     DO
         k = _KEYHIT
         IF k = 0 THEN EXIT DO
-        j = ABS(k)
-        IF j >= 65 AND j <= 90 THEN j = j + 32
+        d = ABS(k)
+        IF d >= 65 AND d <= 90 THEN d = d + 32
+        j = arcLatinKey&(d)
         FOR i = 1 TO arcgDownN
-            IF arcgDown(i) = j THEN EXIT FOR
+            IF arcgDownAs(i) = j THEN EXIT FOR
         NEXT
         IF k > 0 THEN
+            ' Nothing tells when a key with a Thai letter goes up: it is down for a tenth of
+            ' a second, and longer when the keyboard repeats it
+            IF i <= arcgDownN THEN arcgDownTill(i) = arcgFrame + 6
             IF i > arcgDownN AND arcgDownN < 32 THEN
-                arcgDownN = arcgDownN + 1: arcgDown(arcgDownN) = j
+                arcgDownN = arcgDownN + 1: arcgDown(arcgDownN) = d: arcgDownAs(arcgDownN) = j: arcgDownTill(arcgDownN) = arcgFrame + 6
                 IF arcgHitN < 32 THEN arcgHitN = arcgHitN + 1: arcgHit(arcgHitN) = j
                 IF j = 34048 THEN arcgWantFull = NOT arcgWantFull ' F11
             END IF
-        ELSEIF i <= arcgDownN THEN
-            arcgDown(i) = arcgDown(arcgDownN): arcgDownN = arcgDownN - 1
+        ELSEIF i <= arcgDownN AND d < &H40000000 THEN
+            arcLetGo i
         END IF
     LOOP
     FOR b = 1 TO 3: arcgMouseHit(b) = 0: NEXT
@@ -1875,6 +1930,24 @@ SUB arcPoll
         END IF
     NEXT
 END SUB
+
+' Takes key i off those that are down.
+SUB arcLetGo (i AS LONG)
+    arcgDown(i) = arcgDown(arcgDownN): arcgDownAs(i) = arcgDownAs(arcgDownN): arcgDownTill(i) = arcgDownTill(arcgDownN)
+    arcgDownN = arcgDownN - 1
+END SUB
+
+' The Latin letter or sign on the key of a Thai one (the Kedmanee layout), or k itself:
+' W A S D are the same keys with the Thai keyboard.
+FUNCTION arcLatinKey& (k AS LONG)
+    DIM p AS LONG
+    arcLatinKey& = k
+    p = k - &H40000000 - &HE00
+    IF p < 1 OR p > 89 THEN EXIT FUNCTION
+    ' the keys of U+0E01 to U+0E59; a space is a letter that has none
+    p = ASC("d-\8\s'0c=;gped[r,if95mto[xz/ra4,pia]/;lkls.vvotykebu7n66b    7gcf.w1qhjhujny  q2345890-=", p)
+    IF p <> 32 THEN arcLatinKey& = p
+END FUNCTION
 
 ' Whether an action or a key is down, or went down in this frame.
 FUNCTION arcAsk% (asked AS STRING, pressed AS LONG)
@@ -1914,7 +1987,7 @@ FUNCTION arcKey% (s AS STRING, pressed AS LONG)
     IF LEFT$(s, 3) = "pad" AND INSTR(s, " ") > 0 THEN
         pad = 1
         IF LEFT$(s, 4) <> "pad " THEN pad = VAL(MID$(s, 4))
-        IF pad < 1 OR pad > 4 THEN EXIT FUNCTION
+        IF pad < 1 OR pad > 4 THEN arcWarn "key", s: EXIT FUNCTION
         SELECT CASE MID$(s, INSTR(s, " ") + 1)
             CASE "a": b = 1
             CASE "b": b = 2
@@ -1928,7 +2001,7 @@ FUNCTION arcKey% (s AS STRING, pressed AS LONG)
             CASE "down": b = 12
             CASE "left": b = 13
             CASE "right": b = 14
-            CASE ELSE: EXIT FUNCTION
+            CASE ELSE: arcWarn "key", s: EXIT FUNCTION
         END SELECT
         arcKey% = arcgPad(pad, b)
         IF pressed THEN arcKey% = (arcgPad(pad, b) <> 0 AND arcgPadWas(pad, b) = 0)
@@ -1965,13 +2038,13 @@ FUNCTION arcKey% (s AS STRING, pressed AS LONG)
                 END IF
         END SELECT
     END IF
-    IF k = 0 THEN EXIT FUNCTION
+    IF k = 0 THEN arcWarn "key", s: EXIT FUNCTION
     FOR b = 1 TO arcgHitN
         IF arcgHit(b) = k OR arcgHit(b) = twin THEN arcKey% = -1: EXIT FUNCTION
     NEXT
     IF pressed THEN EXIT FUNCTION
     FOR b = 1 TO arcgDownN
-        IF arcgDown(b) = k OR arcgDown(b) = twin THEN arcKey% = -1: EXIT FUNCTION
+        IF arcgDownAs(b) = k OR arcgDownAs(b) = twin THEN arcKey% = -1: EXIT FUNCTION
     NEXT
 END FUNCTION
 
@@ -2020,6 +2093,7 @@ FUNCTION arcPicOf& (s AS Sprite)
     s.arcDrawn = arcgFrame
     IF s.arcPic > 0 THEN IF arcgpName(s.arcPic) = s.pic THEN arcPicOf& = s.arcPic: EXIT FUNCTION
     s.arcPic = arcPicture&(s.pic)
+    IF s.arcPic = 0 THEN arcWarn "picture", s.pic
     s.arcSince = arcgFrame
     arcPicOf& = s.arcPic
 END FUNCTION
@@ -2178,17 +2252,24 @@ END FUNCTION
 
 ' The box of a sprite in the world that touches things.
 SUB arcBox (s AS Sprite, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE)
-    DIM p AS LONG, big AS SINGLE, a AS SINGLE, b AS SINGLE
+    DIM p AS LONG
     p = s.arcPic
     IF p > 0 THEN IF arcgpName(p) <> s.pic THEN p = 0
     ' another picture starts its animation, here as in arcPicOf
     IF p = 0 THEN p = arcPicture&(s.pic): s.arcPic = p: s.arcSince = arcgFrame
+    arcBoxOf s, p, x1, y1, x2, y2
+END SUB
+
+' The same for a sprite whose picture p is known. Only numbers here, and DOUBLE for the
+' halves: such a SUB is called much faster than one with text in it.
+SUB arcBoxOf (s AS Sprite, p AS LONG, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE)
+    DIM big AS SINGLE, a AS SINGLE, b AS SINGLE
     big = s.size
     IF big = 0 THEN big = 1
     IF p > 0 THEN
-        a = (arcgpX1(p) - arcgpW(p) / 2) * big: b = (arcgpX2(p) - arcgpW(p) / 2) * big
+        a = (arcgpX1(p) - arcgpW(p) / 2#) * big: b = (arcgpX2(p) - arcgpW(p) / 2#) * big
         IF s.flip THEN x1 = s.x - b: x2 = s.x - a ELSE x1 = s.x + a: x2 = s.x + b
-        y1 = s.y + (arcgpY1(p) - arcgpH(p) / 2) * big: y2 = s.y + (arcgpY2(p) - arcgpH(p) / 2) * big
+        y1 = s.y + (arcgpY1(p) - arcgpH(p) / 2#) * big: y2 = s.y + (arcgpY2(p) - arcgpH(p) / 2#) * big
     ELSE
         x1 = s.x: x2 = s.x: y1 = s.y: y2 = s.y
     END IF
@@ -3258,6 +3339,7 @@ SUB arcAddRow (u AS LONG, q AS LONG, row AS STRING)
                     fx = ASC(LCASE$(w)): arg = VAL(MID$(w, 2))
                 ELSE
                     ins = arcInstrumentAt&(w, -1)
+                    IF ins = 0 THEN arcWarn "instrument", w
                 END IF
             LOOP
             cells = cells + arcCell$(note, ins, vol, fx, arg)

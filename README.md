@@ -179,6 +179,9 @@ PictureInk "r", _RGB32(200, 30, 60)    ' another red for the letters
 GameFont "pixel.ttf"                   ' another font for all text
 ```
 
+Nothing to see or hear? Put `GameWarnings` at the start while you write the game: a name that
+is written wrong is shown at the foot of the window, such as `no picture "heor"`.
+
 Every drawing statement of the language (`LINE`, `PSET`, `CIRCLE`, `_PUTIMAGE`) also works
 inside the loop, in pixels of the game.
 

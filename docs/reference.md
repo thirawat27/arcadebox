@@ -33,6 +33,7 @@ a second.
 | `GameFrame` | the number of the frame |
 | `GameEvery(n)` | -1 in every nth frame |
 | `GameFullScreen [on]` | the full screen; 0 leaves it. F11 does it too |
+| `GameWarnings [on]` | shows at the foot of the window which picture, sound, song, tune, instrument, note, key, colour or file the game asks for that is not there; each once, the first 8. Without it a wrong name does nothing (a colour is white). Call it before all else while you write the game; 0 turns it off |
 | `RandomFrom(lowest, highest)` | a whole random number, both ends included |
 
 Inside the loop the drawing statements of the language draw on the game too: `LINE`, `PSET`,
@@ -55,7 +56,9 @@ Names:
   W A S D and the second controller; a game that asks for them leaves the arrows to the first.
 - Keys: `a` to `z`, `0` to `9`, `space` `enter` `esc` `tab` `backspace` `shift` `ctrl` `alt`
   `home` `end` `pgup` `pgdn` `insert` `delete`, `f1` to `f12`, `arrowleft` `arrowright`
-  `arrowup` `arrowdown`.
+  `arrowup` `arrowdown`. With the Thai keyboard a letter is the Latin one on the same key, but
+  the system does not say when it goes up: a key that is held counts for a tenth of a second, and
+  again once the keyboard repeats it. The arrows and Space are the same with every keyboard.
 - Controller: `pad left` `pad right` `pad up` `pad down` (cross or stick), `pad a` `pad b`
   `pad x` `pad y` `pad l` `pad r` `pad start` `pad back`. `pad2 a` is the second controller.
 

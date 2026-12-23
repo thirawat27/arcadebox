@@ -1,0 +1,20 @@
+waitfile arcadebox_thaikeys_1
+key ฟ
+waitfile arcadebox_thaikeys_4
+# the letter that Shift makes of D
+key ฏ
+waitfile arcadebox_thaikeys_7
+key ผ
+waitfile arcadebox_thaikeys_8
+key ย
+waitfile arcadebox_thaikeys_9
+key ภ
+waitfile arcadebox_thaikeys_10
+# Latin letters as ever
+keydown a
+waitfile arcadebox_thaikeys_13
+keyup a
+waitfile arcadebox_thaikeys_14
+key p
+waitfile arcadebox_thaikeys_15
+close
