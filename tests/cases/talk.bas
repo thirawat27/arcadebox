@@ -28,7 +28,9 @@ FOR w = 30 TO 190 STEP 10
 NEXT
 _ECHO "thai" + STR$(n > 40)
 s$ = arcWrap$("กขค" + zero$ + "งจฉ", 25, 1): _ECHO "zero width " + Shown$(s$)
-s$ = arcWrap$("日本語。日本語", 48, 1): _ECHO "japanese" + STR$(INSTR(s$, CHR$(10) + "。")) + STR$(INSTR(s$, CHR$(10)) > 0)
+' the stop does not fit any more, whatever the font: it may not start a line
+arcSteps "日本語。", 1: x = arcgStepX(arcgStepN) - 1
+s$ = arcWrap$("日本語。日本語", x, 1): _ECHO "japanese" + STR$(INSTR(s$, CHR$(10) + "。")) + STR$(INSTR(s$, CHR$(10)) > 0)
 
 ' a dialogue of two texts, then a menu, then a key, then a name
 GameSayLook GameColor("navy"), GameColor("white"), 60

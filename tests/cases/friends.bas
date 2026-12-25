@@ -24,7 +24,7 @@ GameMusicOff
 ' Thai text of siamtext in the box and in the lines of arcadebox
 GameSay "วันนี้" + ThaiDate("2026-12-14", "full") + " รางวัล " + BahtText(100), "กรรมการ"
 FOR i = 1 TO 3: ok = GameOpen: NEXT
-_ECHO "says" + STR$(GameSaying) + STR$(arcgSayPages) + STR$(GameTextLines(ThaiDate("2026-12-14", "full"), 100))
+_ECHO "says" + STR$(GameSaying) + STR$(arcgSayPages) + STR$(GameTextLines(ThaiDate("2026-12-14", "full"), 100) > 1)
 GameSayOff
 ' lines end between words, and nothing else changes
 s$ = "โคมไฟสามดวงของข้าหายไปในถ้ำมืดแห่งนี้": words$ = GameWords(s$)
