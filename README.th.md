@@ -2,7 +2,7 @@
 
 ทำเกม 2 มิติด้วยคำสั่ง BASIC ธรรมดาของ [QBNex](https://github.com/thirawat27/QBNex) มีทั้งสไปรต์ แอนิเมชัน
 แผนที่แบบช่อง กล้อง ปุ่มกดและจอยเกม เสียง เพลง ซินธิไซเซอร์และเพลงแบบแทร็กเกอร์ เอฟเฟกต์ และการเก็บคะแนน
-เขียนด้วยภาษา QBNex ล้วน ไฟล์เดียว ไม่มีไลบรารีภายนอก ใช้ได้เหมือนกันบน Windows, Linux และ macOS
+เขียนด้วยภาษา QBNex ล้วน ไม่มีไลบรารีภายนอก ใช้ได้เหมือนกันบน Windows, Linux และ macOS
 
 [English](README.md)
 
@@ -80,6 +80,7 @@ qb run examples/showcase.bas
   <tr>
     <td width="33%" align="center"><img src="docs/images/music.png" width="100%" alt="music"><br><b><a href="examples/music.bas">music</a></b><br>เพลงประกอบ เสียงที่สร้างจากตัวเลข และเปียโนบนคีย์บอร์ด</td>
     <td width="33%" align="center"><img src="docs/images/songs.png" width="100%" alt="songs"><br><b><a href="examples/songs.bas">songs</a></b><br>เพลงสามเพลง เกมช้าลงแต่เพลงไม่ช้าตาม</td>
+    <td width="33%" align="center"><img src="docs/images/quest.png" width="100%" alt="quest"><br><b><a href="examples/quest.bas">quest</a></b><br>ผจญภัยในถ้ำมืด มีบทพูด แสง และตารางเวลาที่ดีที่สุด</td>
   </tr>
 </table>
 
@@ -164,6 +165,46 @@ TuneSave "level", "level.wav"                      ' ได้ไฟล์เด
 คำทั้งหมดอยู่ใน[คู่มือคำสั่ง](docs/reference.md#the-synthesizer) และ [`examples/music.bas`](examples/music.bas)
 เล่นเพลงพร้อมเสียงเอฟเฟกต์และเปียโนบนแป้นพิมพ์
 
+### ฉาก บทพูด และแสง
+
+```basic
+SceneGo "title", "cut"
+DO WHILE GameOpen
+    IF SceneIs("title") THEN
+        IF GameMenu("เริ่มเล่น|ออก", 80) = 1 THEN SceneGo "cave", "circle"
+    END IF
+    IF SceneIs("cave") THEN
+        IF SceneStarts THEN GameSay "ในนี้มืดจังเลย ...", "มีนา"
+        IF GameSaying = 0 THEN hero.MoveByKeys 2
+        CameraFollow hero, .1                      ' กล้องค่อย ๆ เลื่อนตาม
+        MapDraw: hero.Draw
+        GameLight hero.x, hero.y, 60: GameDark .9  ' นอกแสงนี้มืดหมด
+        GameHearts 4, 4, hero.life, 3
+        MapMini 250, 4, 64, 40                     ' แผนที่ย่อ
+    END IF
+LOOP
+```
+
+ในคู่มือยังมีการหยุดเกม (`GamePause`) ภาพช้า (`GameSpeed .3`) ตัวจับเวลา ค่าที่ค่อย ๆ เปลี่ยน
+แผนที่จากโปรแกรม [Tiled](https://www.mapeditor.org) (`'$IMPORT:'arcadebox_tiled'`, `MapTiled "cave.tmj"`) ทางลาด ลูกบอลที่เด้งได้
+(`ball.Fall`, `ball.BounceOff`) ประกายที่ออกแบบเอง ปุ่มที่ผู้เล่นเลือกเอง ช่องเซฟหลายช่อง
+ตารางคะแนนสูงสุด และการสุ่มที่ได้ผลเหมือนเดิมทุกครั้ง
+
+### ใช้ร่วมกับแพ็กเกจอื่น
+
+`'$IMPORT:'arcadebox'` อย่างเดียวไม่ใช้แพ็กเกจอื่น ส่วนโมดูล `arcadebox_thai` ช่วยขึ้นบรรทัดใหม่
+ของบทพูดระหว่างคำไทย โดยใช้รายการคำของ siamtext: `GameSay GameWords("...")`
+[`examples/quest.bas`](examples/quest.bas) เก็บเวลาที่ดีที่สุดในฐานข้อมูลของ
+[tuplewood](https://github.com/thirawat27/tuplewood) และเขียนวันที่แบบไทยด้วย
+[siamtext](https://github.com/thirawat27/siamtext) (`qbit install siamtext tuplewood`)
+ส่วนเพลงที่ [lyricvox](https://github.com/thirawat27/lyricvox) ร้องก็นำมาเป็นเพลงประกอบเกมได้
+
+```basic
+'$IMPORT:'lyricvox'
+SongScript "t120 l8 o4 A B | ลา ลา"
+IF SingToWav("song.wav") THEN GameMusic "song.wav"
+```
+
 ### เล่นสองคน
 
 `"left2"`, `"fire2"` และชื่ออื่นที่ลงท้ายด้วย 2 คือผู้เล่นคนที่สอง ซึ่งใช้ W A S D และจอยตัวที่สอง
@@ -184,14 +225,27 @@ GameFont "pixel.ttf"                   ' ฟอนต์อื่นสำหร
 
 ในลูปยังใช้คำสั่งวาดของภาษาได้ทุกคำสั่ง (`LINE`, `PSET`, `CIRCLE`, `_PUTIMAGE`) โดยนับเป็นพิกเซลของเกม
 
+## ข้อจำกัด
+
+- ทำเกมภาพพิกเซล 2 มิติเท่านั้น ไม่มี 3 มิติ เชดเดอร์ ระบบเครือข่าย หรือเครื่องมือวาดภาพและแผนที่
+- เร็วที่สุด 60 เฟรมต่อวินาที ถ้าเฟรมหนึ่งใช้เวลานานกว่านั้นเกมจะช้าลง ไม่ข้ามเฟรม
+- ในเวลาเดียวกันมีได้ไม่เกิน 400 ภาพ ประกาย 1,000 จุด จุดของ `Burst` 600 จุด แสง 64 ดวง
+  และข้อความของ `PopText` 32 ข้อความ ส่วนที่เกินจะไม่แสดง
+  ยกเว้นข้อความ ซึ่งข้อความเก่าที่สุดจะหายไปแทน
+- สไปรต์หมุนได้ 64 ทิศ และตรวจการชนเป็นกล่องหรือวงกลม ไม่ได้ตรวจทีละพิกเซล
+- แผนที่ของ `MapRow` ใช้หนึ่งตัวอักษรต่อหนึ่งช่อง จึงมีช่องได้ 255 แบบ แผนที่จาก Tiled ไม่มีข้อจำกัดนี้
+  แต่ต้องเป็นแบบ orthogonal และไม่ใช่แบบ infinite
+
 ## โครงของ repo
 
 | ที่อยู่ | |
 |---|---|
 | `bas/arcadebox.bas` | ตัวโมดูล ทุกคำสั่งมีคำอธิบายอยู่ในนั้น |
+| `bas/arcadebox_thai.bas` | ตัดคำไทยสำหรับข้อความยาว ใช้คู่กับ siamtext |
+| `bas/arcadebox_tiled.bas` | อ่านแผนที่จากโปรแกรม Tiled |
 | `docs/` | คู่มือคำสั่งและภาพ |
-| `examples/` | `hello`, `platform`, `shooter`, `maze`, `songs`, `music` และ `showcase` (รวมทุกอย่าง) |
-| `tests/cases/` | โปรแกรมทดสอบที่จำลองปุ่ม เมาส์ และจอย พร้อมผลที่ต้องได้ |
+| `examples/` | `hello`, `platform`, `shooter`, `maze`, `songs`, `music`, `quest` และ `showcase` (รวมทุกอย่าง) |
+| `tests/cases/` | โปรแกรมทดสอบที่จำลองปุ่ม เมาส์ และจอย พร้อมผลที่ต้องได้ โดย `friends` และ `checks` ต้องใช้ `qbit install siamtext lyricvox tuplewood qbtest` ด้วย |
 
 ## สัญญาอนุญาต
 

@@ -1,0 +1,32 @@
+[The quick/brown fox/jumps over/the lazy dog]
+[one/two//four/five]
+[Donaudampf/schifffahr/t]
+[]
+count 2 4 1
+thai-1
+zero width [กขค/งจฉ]
+japanese 0-1
+texts 2
+all is there
+page 2 3
+all is there
+all is there
+texts 1
+all is there
+said-1
+at 1
+at 3
+at 2
+turn 1
+turn-1
+takes 2
+jump is f2, start is enter,pad start, .
+jumps
+name A 1
+name Aฟ 4
+name A 1
+name Ab 2
+name Abc 3
+name Abcd 4
+name Abc 3
+pad b-1

@@ -1,0 +1,15 @@
+
+time
+  ok    time > GameEase starts at 0 and ends at 1
+  ok    time > a tween is halfway after half its frames
+
+sprites
+  ok    sprites > round sprites touch by their distance
+  ok    sprites > a bounce keeps the sum of the speeds
+
+saved things
+  ok    saved things > a text comes back as it was
+  ok    saved things > a slot has values of its own
+  ok    saved things > the same seed gives the same numbers
+
+7 tests: 7 passed (25 checks)

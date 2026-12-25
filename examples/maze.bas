@@ -57,7 +57,7 @@ DO WHILE GameOpen
     GameText 6, 4, "GEMS " + _TOSTR$(gems - left) + "/" + _TOSTR$(gems)
     GameBar 190, 4, 40, 7, hero(1).life / 3, GameColor("red")
     GameBar 240, 4, 40, 7, hero(2).life / 3, GameColor("green")
-    IF left = 0 THEN CenterText 88, "ชนะแล้ว เก่งมาก!", GameColor("yellow"), 3
-    IF CountSprites(hero()) = 0 THEN CenterText 88, "จบเกม", GameColor("red"), 3
+    IF left = 0 THEN CenterText 88, "YOU WIN!", GameColor("yellow"), 3
+    IF CountSprites(hero()) = 0 THEN CenterText 88, "GAME OVER", GameColor("red"), 3
 LOOP
 SYSTEM

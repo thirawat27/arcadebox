@@ -2,8 +2,9 @@
 ' arcadebox ('$IMPORT:'arcadebox')
 '===============================================================================
 ' 2D games as plain statements: sprites, animation, maps, a camera, keys and game
-' controllers, sounds, songs, a synthesizer and tunes of a tracker, particles and
-' saved scores.
+' controllers, sounds, songs, a synthesizer and tunes of a tracker, particles,
+' scenes, dialogues, menus, light, and saved scores. The module arcadebox_tiled reads
+' maps of the editor Tiled.
 '
 '   '$IMPORT:'arcadebox'
 '   Game "Catch", 160, 120
@@ -47,15 +48,20 @@ TYPE Sprite
     onGround AS LONG ' set by Move: -1 while it stands on a tile
     hitWall AS LONG ' set by Move: -1 a wall on the left, 1 on the right
     hitTop AS LONG ' set by Move: -1 a ceiling
-    life AS LONG ' these three are for the program: arcadebox does not use them
-    kind AS LONG
+    life AS LONG ' for the program; Hurt takes some away
+    kind AS LONG ' these two are for the program: arcadebox does not use them
     timer AS LONG
+    isRound AS LONG ' -1 = it touches as a circle
+    isTilted AS LONG ' -1 = its box turns with it
     arcPic AS LONG
     arcSince AS LONG
     arcDrawn AS LONG
     arcCoyote AS LONG
     arcBuffer AS LONG
     arcRising AS LONG
+    arcOnce AS LONG
+    arcOver AS LONG
+    arcThen AS STRING
 END TYPE
 
 ' the window
@@ -81,13 +87,14 @@ DIM SHARED arcgpW(1 TO 400) AS LONG, arcgpH(1 TO 400) AS LONG, arcgpFrames(1 TO 
 DIM SHARED arcgpX1(1 TO 400) AS LONG, arcgpY1(1 TO 400) AS LONG, arcgpX2(1 TO 400) AS LONG, arcgpY2(1 TO 400) AS LONG
 DIM SHARED arcgLetter(0 TO 255) AS _UNSIGNED LONG, arcgLettersSet AS LONG
 DIM SHARED arcgTurnN AS LONG, arcgtPic(1 TO 400) AS LONG, arcgtFrame(1 TO 400) AS LONG, arcgtStep(1 TO 400) AS LONG
-DIM SHARED arcgtImg(1 TO 400) AS LONG, arcgtUsed(1 TO 400) AS LONG
+DIM SHARED arcgtImg(1 TO 400) AS LONG, arcgtUsed(1 TO 400) AS LONG, arcgtAt(0 TO 4095) AS LONG
 DIM SHARED arcgCutImg AS LONG, arcgCutFile AS STRING, arcgCutBytes AS STRING ' the sheet of the last PictureSheet
 
 ' the map
-REDIM SHARED arcgMap(0) AS STRING
-DIM SHARED arcgRows AS LONG, arcgCols AS LONG, arcgCell AS LONG, arcgCellSet AS LONG, arcgMapAge AS LONG
-DIM SHARED arcgTilePic(0 TO 255) AS LONG, arcgTileKind(0 TO 255) AS LONG
+REDIM SHARED arcgMap(0) AS STRING, arcgGround(0) AS INTEGER ' and the letters as numbers, see arcMakeGround
+DIM SHARED arcgRows AS LONG, arcgCols AS LONG, arcgCell AS LONG, arcgCellSet AS LONG, arcgMapAge AS LONG, arcgGroundAge AS LONG
+arcgGroundAge = -1
+DIM SHARED arcgTilePic(0 TO 256) AS LONG, arcgTileKind(0 TO 256) AS LONG
 REDIM SHARED arcgWay(0) AS LONG, arcgQueue(0) AS LONG
 DIM SHARED arcgWayAge(1 TO 16) AS LONG, arcgWayTo(1 TO 16) AS LONG, arcgWayUsed(1 TO 16) AS LONG, arcgWaySize AS LONG
 
@@ -161,6 +168,85 @@ DIM SHARED arcgyTune(1 TO 2) AS LONG, arcgyOn(1 TO 2) AS LONG, arcgyPaused(1 TO 
 DIM SHARED arcgyPos(1 TO 2) AS LONG, arcgyRow(1 TO 2) AS LONG, arcgyLeft(1 TO 2) AS DOUBLE, arcgyTempo(1 TO 2) AS SINGLE, arcgySpeed(1 TO 2) AS SINGLE
 DIM SHARED arcgyRate(1 TO 2) AS SINGLE, arcgyLoud(1 TO 2) AS SINGLE, arcgyIns(1 TO 2, 1 TO 8) AS LONG, arcgyVol(1 TO 2, 1 TO 8) AS SINGLE
 
+' time: arcgClock counts the frames that were not paused; speed 1 is 60 a second
+DIM SHARED arcgClock AS LONG, arcgTicked AS LONG, arcgPaused AS LONG, arcgSpeed AS SINGLE, arcgWait AS SINGLE, arcgHeldMusic AS LONG, arcgHeldTune AS LONG
+arcgSpeed = 1
+DIM SHARED arcgTimeN AS LONG, arcgxName(1 TO 64) AS STRING, arcgxDue(1 TO 64) AS LONG, arcgxEvery(1 TO 64) AS LONG, arcgxHit(1 TO 64) AS LONG
+DIM SHARED arcgTweenN AS LONG, arcgzName(1 TO 64) AS STRING, arcgzFrom(1 TO 64) AS SINGLE, arcgzTo(1 TO 64) AS SINGLE
+DIM SHARED arcgzSince(1 TO 64) AS LONG, arcgzLong(1 TO 64) AS LONG, arcgzEase(1 TO 64) AS STRING, arcgzAgain(1 TO 64) AS LONG
+
+' scenes: the one that plays, the one that comes, and how the picture is covered between
+DIM SHARED arcgScene AS STRING, arcgNextScene AS STRING, arcgSceneWait AS LONG, arcgSceneNew AS LONG, arcgSceneSince AS LONG
+DIM SHARED arcgCoverHow AS STRING, arcgCoverAt AS LONG, arcgCoverLong AS LONG
+
+' sprites that touch: two shapes, and the way out of each other (arcMeet)
+DIM SHARED arcgaRound(1 TO 2) AS LONG, arcgaX(1 TO 2) AS SINGLE, arcgaY(1 TO 2) AS SINGLE, arcgaW(1 TO 2) AS SINGLE, arcgaH(1 TO 2) AS SINGLE
+DIM SHARED arcgaCos(1 TO 2) AS SINGLE, arcgaSin(1 TO 2) AS SINGLE, arcgNx AS SINGLE, arcgNy AS SINGLE, arcgDeep AS SINGLE
+DIM SHARED arcgX1 AS SINGLE, arcgY1 AS SINGLE, arcgX2 AS SINGLE, arcgY2 AS SINGLE ' the box of arcBox
+DIM SHARED arcgTouchA AS LONG, arcgTouchB AS LONG, arcgBoxCall AS LONG
+REDIM SHARED arcgbCall(0) AS LONG, arcgbKind(0) AS LONG, arcgbX1(0) AS SINGLE, arcgbY1(0) AS SINGLE, arcgbX2(0) AS SINGLE, arcgbY2(0) AS SINGLE
+
+' slopes: the height of the ground on the left and the right of a tile, 0 to 100
+DIM SHARED arcgSlopes AS LONG, arcgSlopeL(0 TO 255) AS SINGLE, arcgSlopeR(0 TO 255) AS SINGLE
+DIM SHARED arcgWayNot(1 TO 16) AS STRING, arcgAvoids AS LONG, arcgRayX AS SINGLE, arcgRayY AS SINGLE
+
+' more layers of the map. Kind 1 has the tiles of Tiled in arcgCells, 2 is an image, 3 has
+' rows of letters
+DIM SHARED arcgLayN AS LONG, arcgLayNow AS LONG, arcgLayName(1 TO 24) AS STRING, arcgLayKind(1 TO 24) AS LONG
+DIM SHARED arcgLayBase(1 TO 24) AS LONG, arcgLayW(1 TO 24) AS LONG, arcgLayH(1 TO 24) AS LONG, arcgLayX(1 TO 24) AS SINGLE, arcgLayY(1 TO 24) AS SINGLE
+DIM SHARED arcgLayParX(1 TO 24) AS SINGLE, arcgLayParY(1 TO 24) AS SINGLE, arcgLayFront(1 TO 24) AS LONG, arcgLayHidden(1 TO 24) AS LONG
+DIM SHARED arcgLayPart(1 TO 24) AS SINGLE, arcgLayImg(1 TO 24) AS LONG, arcgLayTileX(1 TO 24) AS LONG, arcgLayTileY(1 TO 24) AS LONG, arcgLayLetter(1 TO 24) AS LONG
+REDIM SHARED arcgLayRow(1 TO 24, 0) AS STRING, arcgCells(0) AS _UNSIGNED LONG
+DIM SHARED arcgCellN AS LONG, arcgEdits AS LONG, arcgMapFile AS LONG ' -1 while the map is one of Tiled
+
+' the tilesets of Tiled, and the tiles that have something of their own
+DIM SHARED arcgSetN AS LONG, arcgSetFirst(1 TO 64) AS LONG, arcgSetCount(1 TO 64) AS LONG, arcgSetCols(1 TO 64) AS LONG, arcgSetW(1 TO 64) AS LONG, arcgSetH(1 TO 64) AS LONG
+DIM SHARED arcgSetEdge(1 TO 64) AS LONG, arcgSetGap(1 TO 64) AS LONG, arcgSetX(1 TO 64) AS LONG, arcgSetY(1 TO 64) AS LONG, arcgSetImg(1 TO 64) AS LONG
+DIM SHARED arcgOwnN AS LONG, arcgLastTile AS LONG
+REDIM SHARED arcgOwnAt(0) AS LONG, arcgOwnLetter(0) AS LONG, arcgOwnImg(0) AS LONG, arcgOwnFilm(0) AS LONG, arcgOwnFilms(0) AS LONG, arcgOwnX(0) AS LONG, arcgOwnY(0) AS LONG, arcgOwnW(0) AS LONG, arcgOwnH(0) AS LONG
+DIM SHARED arcgFilmN AS LONG
+REDIM SHARED arcgFilmTile(0) AS LONG, arcgFilmTill(0) AS LONG
+DIM SHARED arcgCopyN AS LONG, arcgCopyKey(1 TO 600) AS STRING, arcgCopyImg(1 TO 600) AS LONG
+DIM SHARED arcgCellWas AS LONG, arcgCellWasSet AS LONG
+
+' the small map
+DIM SHARED arcgMiniImg AS LONG, arcgMiniKey AS STRING, arcgMiniX AS SINGLE, arcgMiniY AS SINGLE, arcgMiniK AS SINGLE
+
+' sparks of kinds the program describes
+DIM SHARED arcgKindN AS LONG, arcghName(1 TO 32) AS STRING, arcghInkN(1 TO 32) AS LONG, arcghInk(1 TO 32, 1 TO 8) AS _UNSIGNED LONG
+DIM SHARED arcghSpeedA(1 TO 32) AS SINGLE, arcghSpeedB(1 TO 32) AS SINGLE, arcghAngle(1 TO 32) AS SINGLE, arcghSpread(1 TO 32) AS SINGLE
+DIM SHARED arcghPull(1 TO 32) AS SINGLE, arcghDrag(1 TO 32) AS SINGLE, arcghLifeA(1 TO 32) AS SINGLE, arcghLifeB(1 TO 32) AS SINGLE
+DIM SHARED arcghSizeA(1 TO 32) AS SINGLE, arcghSizeB(1 TO 32) AS SINGLE, arcghFade(1 TO 32) AS LONG, arcghTail(1 TO 32) AS SINGLE
+DIM SHARED arcghW(1 TO 32) AS SINGLE, arcghH(1 TO 32) AS SINGLE, arcghPic(1 TO 32) AS STRING
+DIM SHARED arcgSparkN AS LONG, arcgjKind(1 TO 1000) AS LONG, arcgjX(1 TO 1000) AS SINGLE, arcgjY(1 TO 1000) AS SINGLE
+DIM SHARED arcgjVx(1 TO 1000) AS SINGLE, arcgjVy(1 TO 1000) AS SINGLE, arcgjAge(1 TO 1000) AS SINGLE, arcgjLong(1 TO 1000) AS SINGLE
+
+' light, a flash, the frame rate and the picture of the screen
+DIM SHARED arcgLightN AS LONG, arcglX(1 TO 64) AS SINGLE, arcglY(1 TO 64) AS SINGLE, arcglR(1 TO 64) AS SINGLE, arcglPart(1 TO 64) AS SINGLE, arcgDarkImg AS LONG
+REDIM SHARED arcgDark(0) AS _UNSIGNED LONG
+DIM SHARED arcgFlashInk AS _UNSIGNED LONG, arcgFlashLeft AS LONG, arcgFlashLong AS LONG
+DIM SHARED arcgDebug AS LONG, arcgRate AS LONG, arcgRateN AS LONG, arcgRateAt AS DOUBLE, arcgSeen AS LONG, arcgSeenWas AS LONG, arcgShotFile AS STRING
+
+' texts in several lines, the box of a dialogue and the menu
+DIM SHARED arcgStepN AS LONG, arcgWrapN AS LONG, arcgWrapKey(1 TO 16) AS STRING, arcgWrapped(1 TO 16) AS STRING
+REDIM SHARED arcgStepAt(1 TO 256) AS LONG, arcgStepX(1 TO 256) AS SINGLE, arcgStepBreak(1 TO 256) AS LONG, arcgwPart(1 TO 64) AS SINGLE
+DIM SHARED arcgSayN AS LONG, arcgSayText(1 TO 32) AS STRING, arcgSayWho(1 TO 32) AS STRING, arcgSayPic(1 TO 32) AS STRING
+DIM SHARED arcgSayAt AS LONG, arcgSayAge AS LONG, arcgSayFull AS LONG, arcgSayPages AS LONG, arcgSayDone AS LONG
+DIM SHARED arcgSayBack AS _UNSIGNED LONG, arcgSayInk AS _UNSIGNED LONG, arcgSaySpeed AS SINGLE, arcgSaySound AS STRING, arcgSayTop AS LONG
+arcgSayBack = &HE0182038~&: arcgSayInk = &HFFFFFFFF~&: arcgSaySpeed = 30
+DIM SHARED arcgMenuAt AS LONG, arcgMenuFrame AS LONG, arcgMenuTurn AS LONG, arcgTyped AS STRING
+
+' random numbers that come again, where a sound is, and the music that goes
+DIM SHARED arcgRandomOn AS LONG, arcgRandomAt AS DOUBLE
+DIM SHARED arcgPan AS SINGLE, arcgPanned AS LONG, arcgvPan(1 TO 12) AS SINGLE, arcgmPan(1 TO 48) AS SINGLE, arcgLeftOff AS SINGLE, arcgRightOff AS SINGLE
+' what arcMixRun has worked out: the samples, what the panned sounds leave out on each side,
+' and the sample in which the last voice or the tune ended
+DIM SHARED arcgRun(0 TO 8191) AS SINGLE, arcgRunLeft(0 TO 8191) AS SINGLE, arcgRunRight(0 TO 8191) AS SINGLE, arcgRunEnd AS LONG
+DIM SHARED arcgCopies(1 TO 16) AS LONG, arcgGoing AS LONG, arcgGoingFile AS LONG, arcgGoingLoud AS SINGLE, arcgTuneGoes AS LONG, arcgTuneLoud AS SINGLE
+DIM SHARED arcgFadeAt AS LONG, arcgFadeLong AS LONG, arcgMark AS STRING, arcgSlot AS LONG
+DIM SHARED arcgMusicOnce AS LONG, arcgFading AS LONG, arcgMouseMoved AS LONG
+DIM SHARED arcgTableOf AS STRING, arcgTableText AS STRING, arcgTableKnown AS LONG
+
 '-------------------------------------------------------------------------------
 ' The window
 '-------------------------------------------------------------------------------
@@ -214,9 +300,12 @@ FUNCTION GameOpen%
     END IF
     arcgStarted = -1
     arcgFrame = arcgFrame + 1
+    arcTick
     arcPoll
+    arcSayKeys
     IF _EXIT THEN arcgQuit = -1
     _DEST arcgCanvas
+    arcgLightN = 0
     LINE (0, 0)-(arcgW - 1, arcgH - 1), arcgBack, BF
     GameOpen% = -1
 END FUNCTION
@@ -266,7 +355,7 @@ END SUB
 
 ' A whole number from lowest to highest, both included: RandomFrom(1, 6) is a die.
 FUNCTION RandomFrom& (lowest AS LONG, highest AS LONG)
-    RandomFrom& = lowest + INT(RND * (highest - lowest + 1))
+    IF arcgRandomOn THEN RandomFrom& = lowest + INT(arcRoll01# * (highest - lowest + 1#)) ELSE RandomFrom& = lowest + INT(RND * (highest - lowest + 1))
 END FUNCTION
 
 ' A colour by its name, or as "#RRGGBB". The names are black, white, red, orange,
@@ -302,6 +391,186 @@ FUNCTION GameColor~& (colour AS STRING)
     IF arcgLettersSet = 0 THEN arcLetters
     IF dark THEN c = c - 32
     GameColor~& = arcgLetter(c)
+END FUNCTION
+
+'-------------------------------------------------------------------------------
+' Time: pause, slow motion, timers and values that glide
+'-------------------------------------------------------------------------------
+
+' Holds the game: sprites do not move or play their pictures, sparks, timers, tweens
+' and the music stand still. The loop goes on, so that a menu can be drawn, and what
+' the program moves itself it holds with IF GamePaused = 0. GamePause 0 goes on.
+SUB GamePause (OPTIONAL on AS LONG = -1)
+    IF (on <> 0) = arcgPaused THEN EXIT SUB
+    arcgPaused = (on <> 0)
+    IF arcgPaused THEN
+        arcgHeldMusic = 0: arcgHeldTune = 0
+        IF arcgMusic > 0 THEN IF _SNDPLAYING(arcgMusic) THEN _SNDPAUSE arcgMusic: arcgHeldMusic = arcgMusic
+        IF TunePlaying THEN TunePause: arcgHeldTune = -1
+    ELSE
+        IF arcgHeldMusic > 0 AND arcgHeldMusic = arcgMusic THEN IF arcgMusicOnce THEN _SNDPLAY arcgMusic ELSE _SNDLOOP arcgMusic
+        IF arcgHeldTune THEN TunePause 0
+    END IF
+END SUB
+
+' -1 while the game is held.
+FUNCTION GamePaused%
+    GamePaused% = arcgPaused
+END FUNCTION
+
+' How fast the whole game runs, from .1 to 4: .3 is slow motion, 1 is 60 frames a second.
+' Sounds and music keep their speed.
+SUB GameSpeed (speed AS SINGLE)
+    arcgSpeed = arcWithin!(speed, .1, 4)
+END SUB
+
+' Starts a timer that is done after so many frames (60 are a second), and with again = -1
+' again and again. The same name starts it anew.
+SUB TimerSet (name$, frames AS LONG, OPTIONAL again AS LONG = 0)
+    DIM i AS LONG
+    i = arcTimerAt&(name$)
+    IF i = 0 THEN
+        IF arcgTimeN = 64 THEN EXIT SUB
+        arcgTimeN = arcgTimeN + 1: i = arcgTimeN
+        arcgxName(i) = name$
+    END IF
+    arcgxEvery(i) = 0: arcgxHit(i) = 0
+    IF frames < 1 THEN arcgxDue(i) = arcgClock + 1 ELSE arcgxDue(i) = arcgClock + frames
+    IF again THEN arcgxEvery(i) = arcgxDue(i) - arcgClock
+END SUB
+
+' -1 only in the frame in which the timer is done.
+FUNCTION TimerDone% (name$)
+    DIM i AS LONG
+    i = arcTimerAt&(name$)
+    IF i THEN TimerDone% = arcgxHit(i)
+END FUNCTION
+
+' How many frames the timer still has; 0 when it does not run.
+FUNCTION TimerLeft& (name$)
+    DIM i AS LONG
+    i = arcTimerAt&(name$)
+    IF i THEN IF arcgxDue(i) > arcgClock THEN TimerLeft& = arcgxDue(i) - arcgClock
+END FUNCTION
+
+' Ends a timer before it is done.
+SUB TimerStop (name$)
+    DIM i AS LONG
+    i = arcTimerAt&(name$)
+    IF i = 0 THEN EXIT SUB
+    arcgxName(i) = arcgxName(arcgTimeN): arcgxDue(i) = arcgxDue(arcgTimeN)
+    arcgxEvery(i) = arcgxEvery(arcgTimeN): arcgxHit(i) = arcgxHit(arcgTimeN)
+    arcgTimeN = arcgTimeN - 1
+END SUB
+
+' A value that glides from one number to another in so many frames; TweenAt gives it.
+' ease is how (see GameEase). again: 0 once, 1 from the start again, 2 there and back.
+SUB TweenStart (name$, from AS SINGLE, upTo AS SINGLE, frames AS LONG, OPTIONAL ease AS STRING = "linear", OPTIONAL again AS LONG = 0)
+    DIM i AS LONG
+    i = arcTweenAt&(name$)
+    IF i = 0 THEN
+        IF arcgTweenN = 64 THEN EXIT SUB
+        arcgTweenN = arcgTweenN + 1: i = arcgTweenN
+        arcgzName(i) = name$
+    END IF
+    arcgzFrom(i) = from: arcgzTo(i) = upTo: arcgzSince(i) = arcgClock: arcgzLong(i) = frames
+    IF frames < 1 THEN arcgzLong(i) = 1
+    arcgzEase(i) = ease: arcgzAgain(i) = again
+END SUB
+
+' The value now; 0 when there is no such tween.
+FUNCTION TweenAt! (name$)
+    DIM i AS LONG, n AS LONG, part AS SINGLE
+    i = arcTweenAt&(name$)
+    IF i = 0 THEN arcWarn "tween", name$: EXIT FUNCTION
+    n = arcgClock - arcgzSince(i)
+    IF arcgzAgain(i) = 0 THEN
+        IF n >= arcgzLong(i) THEN TweenAt! = arcgzTo(i): EXIT FUNCTION
+    ELSEIF arcgzAgain(i) = 2 THEN
+        n = n MOD (arcgzLong(i) * 2)
+        IF n > arcgzLong(i) THEN n = arcgzLong(i) * 2 - n
+    ELSE
+        n = n MOD arcgzLong(i)
+    END IF
+    part = GameEase!(n / arcgzLong(i), arcgzEase(i))
+    TweenAt! = arcgzFrom(i) + (arcgzTo(i) - arcgzFrom(i)) * part
+END FUNCTION
+
+' -1 once the value has arrived; never for one that starts again.
+FUNCTION TweenDone% (name$)
+    DIM i AS LONG
+    i = arcTweenAt&(name$)
+    IF i THEN TweenDone% = (arcgzAgain(i) = 0 AND arcgClock - arcgzSince(i) >= arcgzLong(i))
+END FUNCTION
+
+' Bends a part from 0 to 1: linear, in (starts slowly), out (ends slowly), inout, back
+' (goes a little too far), bounce or elastic.
+FUNCTION GameEase! (part AS SINGLE, ease AS STRING)
+    DIM t AS SINGLE
+    t = arcUnit!(part)
+    SELECT CASE LCASE$(ease)
+        CASE "in": t = t * t
+        CASE "out": t = t * (2 - t)
+        CASE "inout": IF t < .5 THEN t = 2 * t * t ELSE t = 1 - 2 * (1 - t) * (1 - t)
+        CASE "back": t = 1 + 2.70158 * (t - 1) ^ 3 + 1.70158 * (t - 1) ^ 2
+        CASE "bounce"
+            IF t < 1 / 2.75 THEN
+                t = 7.5625 * t * t
+            ELSEIF t < 2 / 2.75 THEN
+                t = 7.5625 * (t - 1.5 / 2.75) ^ 2 + .75
+            ELSEIF t < 2.5 / 2.75 THEN
+                t = 7.5625 * (t - 2.25 / 2.75) ^ 2 + .9375
+            ELSE
+                t = 7.5625 * (t - 2.625 / 2.75) ^ 2 + .984375
+            END IF
+        CASE "elastic": IF t > 0 AND t < 1 THEN t = 1 + 2 ^ (-10 * t) * SIN((10 * t - .75) * 2.0943951)
+        CASE "linear", ""
+        CASE ELSE: arcWarn "ease", ease
+    END SELECT
+    GameEase! = t
+END FUNCTION
+
+'-------------------------------------------------------------------------------
+' Scenes
+'-------------------------------------------------------------------------------
+
+' Goes to another scene, a title or a level: a name that SceneIs asks for in the loop.
+' how covers the picture and shows it again, frames long in all: fade, wipe, circle, or
+' cut for at once. The scene changes in the middle.
+SUB SceneGo (scene$, OPTIONAL how AS STRING = "fade", OPTIONAL frames AS LONG = 40)
+    ' asked for again in every frame until it comes
+    IF arcgSceneWait <> 0 AND arcgNextScene = scene$ THEN EXIT SUB
+    IF arcgSceneWait = 0 THEN
+        arcgCoverAt = 0: arcgCoverLong = frames: arcgCoverHow = LCASE$(how)
+        IF frames < 2 OR arcgCoverHow = "cut" OR arcgStarted = 0 THEN arcgCoverLong = 0
+        IF INSTR("|fade|wipe|circle|cut|", "|" + arcgCoverHow + "|") = 0 THEN arcWarn "scene change", how
+    END IF
+    arcgNextScene = scene$: arcgSceneWait = -1
+END SUB
+
+' -1 while this scene plays.
+FUNCTION SceneIs% (scene$)
+    SceneIs% = (arcgScene = scene$)
+END FUNCTION
+
+' The name of the scene that plays.
+FUNCTION SceneName$
+    SceneName$ = arcgScene
+END FUNCTION
+
+' -1 only in the first frame of a scene: the place to set it up.
+FUNCTION SceneStarts%
+    SceneStarts% = arcgSceneNew
+END FUNCTION
+
+' The number of this frame in its scene, from 1.
+FUNCTION SceneFrame&
+    SceneFrame& = arcgFrame - arcgSceneSince + 1
+END FUNCTION
+
+' -1 while one scene goes and the next one comes.
+FUNCTION SceneChanging%
+    SceneChanging% = (arcgSceneWait <> 0 OR arcgCoverAt < arcgCoverLong)
 END FUNCTION
 
 '-------------------------------------------------------------------------------
@@ -341,6 +610,104 @@ SUB SetKeys (action AS STRING, keys AS STRING)
     IF i > arcgActN THEN arcgActN = i
     arcgActName(i) = s
     arcgActKeys(i) = LCASE$(keys)
+END SUB
+
+' The keys that an action has now, as SetKeys takes them; "" when it is none.
+FUNCTION KeysOf$ (action AS STRING)
+    DIM i AS LONG
+    KeysOf$ = arcUsual$(LCASE$(action))
+    FOR i = 1 TO arcgActN
+        IF arcgActName(i) = LCASE$(action) THEN KeysOf$ = arcgActKeys(i)
+    NEXT
+END FUNCTION
+
+' The name of a key or a button of a controller that went down in this frame, or "": for
+' a game that asks for its keys.  k$ = KeyAny$: IF k$ <> "" THEN SetKeys "jump", k$
+FUNCTION KeyAny$
+    DIM i AS LONG, j AS LONG, names AS STRING, s AS STRING
+    names = "arrowleft,arrowright,arrowup,arrowdown,space,enter,esc,tab,backspace,shift,ctrl,alt,home,end,pgup,pgdn,insert,delete"
+    names = names + ",f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f12,"
+    i = 1
+    DO WHILE arcgHitN > 0 AND i < LEN(names)
+        j = INSTR(i, names, ",")
+        s = MID$(names, i, j - i)
+        IF arcKey%(s, -1) THEN KeyAny$ = s: EXIT FUNCTION
+        i = j + 1
+    LOOP
+    FOR i = 1 TO arcgHitN
+        ' a comma parts keys in SetKeys
+        IF arcgHit(i) > 32 AND arcgHit(i) < 127 AND arcgHit(i) <> 44 THEN KeyAny$ = CHR$(arcgHit(i)): EXIT FUNCTION
+    NEXT
+    FOR i = 1 TO 4
+        FOR j = 1 TO 14
+            IF arcgPad(i, j) <> 0 AND arcgPadWas(i, j) = 0 THEN
+                s = "pad"
+                IF i > 1 THEN s = s + _TOSTR$(i)
+                s = s + " " + arcButton$(j)
+                IF RIGHT$(s, 1) <> " " THEN KeyAny$ = s: EXIT FUNCTION
+            END IF
+        NEXT
+    NEXT
+END FUNCTION
+
+' Keeps the keys of all SetKeys for the next time the game is played.
+SUB KeysSave
+    DIM i AS LONG, s AS STRING
+    FOR i = 1 TO arcgActN
+        s = s + arcgActName(i) + CHR$(9) + arcgActKeys(i) + CHR$(10)
+    NEXT
+    arcgMark = CHR$(1) + "K"
+    arcKeep "", s
+    arcgMark = ""
+END SUB
+
+' Takes the keys that KeysSave kept; -1 when there were some. Call it after Game and
+' after the SetKeys of the game.
+FUNCTION KeysLoad%
+    DIM s AS STRING, i AS LONG, j AS LONG, found AS LONG
+    arcgMark = CHR$(1) + "K"
+    s = arcKept$("", found)
+    arcgMark = ""
+    DO WHILE s <> ""
+        i = INSTR(s, CHR$(9)): j = INSTR(s, CHR$(10))
+        IF i = 0 OR j < i THEN EXIT DO
+        SetKeys LEFT$(s, i - 1), MID$(s, i + 1, j - i - 1)
+        KeysLoad% = -1
+        s = MID$(s, j + 1)
+    LOOP
+END FUNCTION
+
+' How many game controllers there are, up to 4. They are looked for once a second.
+FUNCTION GameControllers&
+    GameControllers& = arcgPadN
+    IF arcgPadN > 4 THEN GameControllers& = 4
+    IF arcgPadN < 0 THEN GameControllers& = 0
+END FUNCTION
+
+' Adds what is typed in this frame to a text, any letter, Thai too, up to most letters;
+' Backspace takes the last one away. For the name of a player.
+SUB GameType (text$, OPTIONAL most AS LONG = 20)
+    DIM p AS LONG, c AS LONG, n AS LONG, i AS LONG
+    p = 1
+    DO WHILE p <= LEN(text$)
+        c = arcChar&(text$, p): p = p + arcgCpLen: n = n + 1
+    LOOP
+    p = 1
+    DO WHILE p <= LEN(arcgTyped)
+        c = arcChar&(arcgTyped, p)
+        IF c = 8 THEN
+            IF n > 0 THEN
+                i = LEN(text$)
+                DO WHILE i > 1 AND (ASC(text$, i) AND &HC0) = &H80
+                    i = i - 1
+                LOOP
+                text$ = LEFT$(text$, i - 1): n = n - 1
+            END IF
+        ELSEIF n < most THEN
+            text$ = text$ + MID$(arcgTyped, p, arcgCpLen): n = n + 1
+        END IF
+        p = p + arcgCpLen
+    LOOP
 END SUB
 
 ' Where the mouse is, in the world of the sprites (the camera is counted in).
@@ -469,6 +836,28 @@ SUB PictureImage (name$, image AS LONG, OPTIONAL frames AS LONG = 1, OPTIONAL sp
     arcAddPicture name$, img, _WIDTH(img) \ n, _HEIGHT(img), n, speed
 END SUB
 
+' An animation made of frames of another picture, in any order: PictureFrames "walk",
+' "hero", "1 2 3 2", 8. from$ may be a picture of PictureArt, a file or a sheet.
+SUB PictureFrames (name$, from$, frames AS STRING, OPTIONAL speed AS SINGLE = 8)
+    DIM p AS LONG, i AS LONG, n AS LONG, f AS LONG, k AS LONG, img AS LONG, w AS STRING
+    p = arcPicture&(from$)
+    IF p = 0 THEN arcWarn "picture", from$: EXIT SUB
+    i = 1
+    DO
+        w = arcTake$(frames, i)
+        IF w = "" OR n = 256 THEN EXIT DO
+        n = n + 1
+    LOOP
+    IF n = 0 THEN EXIT SUB
+    img = _NEWIMAGE(arcgpW(p) * n, arcgpH(p), 32)
+    i = 1
+    FOR k = 0 TO n - 1
+        f = CLNG(arcWithin!(VAL(arcTake$(frames, i)), 1, arcgpFrames(p))) - 1
+        _PUTIMAGE (k * arcgpW(p), 0), arcgpImg(p), img, (f * arcgpW(p), 0)-(f * arcgpW(p) + arcgpW(p) - 1, arcgpH(p) - 1)
+    NEXT
+    arcAddPicture name$, img, arcgpW(p), arcgpH(p), n, speed
+END SUB
+
 ' Width and height of a picture (of one frame); 0 when there is no such picture.
 FUNCTION PictureWidth& (name$)
     DIM p AS LONG
@@ -494,16 +883,19 @@ END SUB
 ' Draws a picture again and again across the foot of the window, behind everything
 ' else: call it first. It moves speed times as fast as the camera: .5 looks far away,
 ' 0 stands still. drift moves it by itself, in pixels per frame. fill = -1 repeats it
-' upwards too, for stars and walls.
-SUB Backdrop (name$, OPTIONAL speed AS SINGLE = 0, OPTIONAL drift AS SINGLE = 0, OPTIONAL fill AS LONG = 0)
-    DIM p AS LONG, x AS LONG, y AS LONG, f AS LONG
+' upwards too, for stars and walls. upSpeed is how fast it moves up and down with the
+' camera, and lift puts it so many pixels higher.
+SUB Backdrop (name$, OPTIONAL speed AS SINGLE = 0, OPTIONAL drift AS SINGLE = 0, OPTIONAL fill AS LONG = 0, OPTIONAL upSpeed AS SINGLE = 0, OPTIONAL lift AS SINGLE = 0)
+    DIM p AS LONG, x AS LONG, y AS LONG, f AS LONG, foot AS LONG
     p = arcPicture&(name$)
     IF p = 0 THEN arcWarn "picture", name$: EXIT SUB
+    foot = arcgH - CLNG(lift + arcgCamY * upSpeed)
+    IF fill <> 0 AND foot < arcgH THEN foot = foot - arcgpH(p) * INT((foot - arcgH) / arcgpH(p))
     f = arcFrameNow&(p, 0, 0)
-    x = -(CLNG(arcgCamX * speed + arcgFrame * drift) MOD arcgpW(p))
+    x = -(CLNG(arcgCamX * speed + arcgClock * drift) MOD arcgpW(p))
     IF x > 0 THEN x = x - arcgpW(p)
     DO WHILE x < arcgW
-        y = arcgH - arcgpH(p) ' from the foot up
+        y = foot - arcgpH(p) ' from the foot up
         DO
             arcPaint p, f, x, y, arcgpW(p), arcgpH(p), 0
             y = y - arcgpH(p)
@@ -557,53 +949,51 @@ END FUNCTION
 
 ' Draws the sprite, if the camera sees it.
 SUB Sprite_Draw (s AS Sprite)
-    DIM p AS LONG, f AS LONG, x AS LONG, y AS LONG, w AS LONG, h AS LONG, big AS SINGLE, way AS LONG, t AS LONG
+    DIM p AS LONG, f AS LONG, x AS LONG, y AS LONG, w AS LONG, h AS LONG, big AS SINGLE, way AS LONG, img AS LONG
     IF s.hidden THEN EXIT SUB
+    IF s.arcOnce THEN arcOnceStep s
     p = arcPicOf&(s) ' also while it blinks: the animation goes on
+    IF arcgDebug THEN IF p THEN arcDebugBox s
     IF s.blink > 0 THEN
-        s.blink = s.blink - 1
+        IF arcgTicked THEN s.blink = s.blink - 1
         IF s.blink AND 4 THEN EXIT SUB
     END IF
     IF p = 0 THEN EXIT SUB
-    big = s.size
-    IF big = 0 THEN big = 1
-    f = arcFrameNow&(p, s.arcSince, s.frame)
-    way = 0
-    IF s.turn <> 0 THEN way = CLNG(s.turn * 64 / 360) AND 63
-    IF way THEN
-        ' a mirrored sprite is the mirrored picture turned the other way
-        IF s.flip THEN way = 64 - way
-        t = arcTurned&(p, f, way)
-        w = CLNG(_WIDTH(arcgtImg(t)) * big): h = w
-        x = INT(s.x - arcgCamX - w / 2 + .5): y = INT(s.y - arcgCamY - h / 2 + .5)
-        IF x >= arcgW OR y >= arcgH OR x + w <= 0 OR y + h <= 0 THEN EXIT SUB
-        IF s.flip THEN
-            _PUTIMAGE (x + w - 1, y)-(x, y + h - 1), arcgtImg(t), _DEST
-        ELSE
-            _PUTIMAGE (x, y)-(x + w - 1, y + h - 1), arcgtImg(t), _DEST
+    w = arcgpW(p): h = arcgpH(p): img = arcgpFast(p)
+    IF arcgpFrames(p) > 1 THEN f = arcFrameOf&(s, p, 0) - 1
+    f = f * w ' where the frame starts in the image
+    IF s.turn <> 0 THEN
+        way = CLNG(s.turn * 64 / 360) AND 63
+        IF way THEN
+            ' a mirrored sprite is the mirrored picture turned the other way
+            IF s.flip THEN way = 64 - way
+            img = arcgtImg(arcTurned&(p, f \ w + 1, way))
+            w = _WIDTH(img): h = w: f = 0
         END IF
-    ELSE
-        w = CLNG(arcgpW(p) * big): h = CLNG(arcgpH(p) * big)
-        arcPaint p, f, INT(s.x - arcgCamX - w / 2 + .5), INT(s.y - arcgCamY - h / 2 + .5), w, h, s.flip
     END IF
+    way = f + w - 1: p = h - 1 ' the last pixel of the frame
+    big = s.size
+    IF big <> 0 AND big <> 1 THEN w = CLNG(w * big): h = CLNG(h * big)
+    x = INT(s.x - arcgCamX - w / 2# + .5): y = INT(s.y - arcgCamY - h / 2# + .5)
+    IF x >= arcgW OR y >= arcgH OR x + w <= 0 OR y + h <= 0 OR w < 1 OR h < 1 THEN EXIT SUB
+    w = x + w - 1: h = y + h - 1
+    IF s.flip THEN _PUTIMAGE (w, y)-(x, h), img, , (f, 0)-(way, p) ELSE _PUTIMAGE (x, y)-(w, h), img, , (f, 0)-(way, p)
 END SUB
 
 ' Moves the sprite by vx, vy. Solid tiles of the map stop it: then hitWall, hitTop
 ' or onGround say where, and the speed that way becomes 0. The map also ends in
 ' walls on the left and the right.
 SUB Sprite_Move (s AS Sprite)
-    IF s.hidden THEN EXIT SUB
-    arcSlide s, s.vx, s.vy, -1
-    IF s.hitWall THEN s.vx = 0
-    IF s.hitTop <> 0 AND s.vy < 0 THEN s.vy = 0
-    IF s.onGround <> 0 AND s.vy > 0 THEN s.vy = 0
+    IF s.hidden <> 0 OR arcgPaused <> 0 THEN EXIT SUB
+    arcReady s
+    arcMoveOn s
 END SUB
 
 ' Moves the sprite in all directions with left, right, up and down, in front of
 ' solid tiles and inside the map or the window. The second player has player 2.
 SUB Sprite_MoveByKeys (s AS Sprite, speed AS SINGLE, OPTIONAL player AS LONG = 1)
     DIM dx AS SINGLE, dy AS SINGLE, p AS STRING
-    IF s.hidden THEN EXIT SUB
+    IF s.hidden <> 0 OR arcgPaused <> 0 THEN EXIT SUB
     IF player = 2 THEN p = "2"
     dx = KeyHeld("left" + p) - KeyHeld("right" + p)
     dy = KeyHeld("up" + p) - KeyHeld("down" + p)
@@ -611,7 +1001,7 @@ SUB Sprite_MoveByKeys (s AS Sprite, speed AS SINGLE, OPTIONAL player AS LONG = 1
     IF dx < 0 THEN s.flip = -1
     IF dx > 0 THEN s.flip = 0
     s.vx = dx * speed: s.vy = dy * speed
-    arcSlide s, s.vx, s.vy, 0
+    arcGo s, s.vx, s.vy, 0
     Sprite_KeepInside s
 END SUB
 
@@ -620,7 +1010,7 @@ END SUB
 ' press jumps lower. A jump just after an edge or just before landing still counts.
 SUB Sprite_WalkAndJump (s AS Sprite, speed AS SINGLE, jump AS SINGLE, OPTIONAL gravity AS SINGLE = .25, OPTIONAL player AS LONG = 1)
     DIM p AS STRING, dx AS SINGLE
-    IF s.hidden THEN EXIT SUB
+    IF s.hidden <> 0 OR arcgPaused <> 0 THEN EXIT SUB
     arcgJumps = -1
     IF player = 2 THEN p = "2"
     dx = KeyHeld("left" + p) - KeyHeld("right" + p)
@@ -642,14 +1032,15 @@ SUB Sprite_WalkAndJump (s AS Sprite, speed AS SINGLE, jump AS SINGLE, OPTIONAL g
     END IF
     s.vy = s.vy + gravity
     IF s.vy > 7 THEN s.vy = 7
-    Sprite_Move s
+    arcReady s
+    arcMoveOn s
 END SUB
 
 ' Moves the sprite where it points (see turn). Walls stop it.
 SUB Sprite_Forward (s AS Sprite, speed AS SINGLE)
     s.vx = SIN(s.turn * .01745329) * speed
     s.vy = -COS(s.turn * .01745329) * speed
-    IF s.hidden = 0 THEN arcSlide s, s.vx, s.vy, 0
+    IF s.hidden = 0 AND arcgPaused = 0 THEN arcGo s, s.vx, s.vy, 0
 END SUB
 
 ' Turns the sprite towards the point x, y, at most most degrees at a time.
@@ -667,32 +1058,34 @@ END SUB
 ' Moves the sprite straight towards the point x, y. It stops there, or at a wall.
 SUB Sprite_GoTo (s AS Sprite, x AS SINGLE, y AS SINGLE, speed AS SINGLE)
     DIM dx AS SINGLE, dy AS SINGLE, d AS SINGLE
-    IF s.hidden THEN EXIT SUB
+    IF s.hidden <> 0 OR arcgPaused <> 0 THEN EXIT SUB
     dx = x - s.x: dy = y - s.y
     d = SQR(dx * dx + dy * dy)
     IF d > speed AND d > 0 THEN dx = dx * speed / d: dy = dy * speed / d
     s.vx = dx: s.vy = dy
     IF dx < -.01 THEN s.flip = -1
     IF dx > .01 THEN s.flip = 0
-    arcSlide s, dx, dy, 0
+    arcGo s, dx, dy, 0
 END SUB
 
 ' Moves the sprite towards the point x, y by the shortest way around the solid tiles
 ' of the map. It stays where it is when there is no way. Any number of sprites may
-' do this at once.
-SUB Sprite_FindWay (s AS Sprite, x AS SINGLE, y AS SINGLE, speed AS SINGLE)
+' do this at once. across = -1 also goes across from tile to tile where both sides are
+' open, and the tiles with a letter of avoid$, water for example, are walls to it.
+SUB Sprite_FindWay (s AS Sprite, x AS SINGLE, y AS SINGLE, speed AS SINGLE, OPTIONAL across AS LONG = 0, OPTIONAL avoid AS STRING = "")
     DIM c AS LONG, r AS LONG, w AS LONG, d AS LONG, best AS LONG, toC AS LONG, toR AS LONG, i AS LONG, nc AS LONG, nr AS LONG
     DIM mx AS SINGLE, my AS SINGLE, dx AS SINGLE, dy AS SINGLE
-    IF s.hidden THEN EXIT SUB
+    IF s.hidden <> 0 OR arcgPaused <> 0 THEN EXIT SUB
     IF arcgCell = 0 OR arcgRows = 0 THEN Sprite_GoTo s, x, y, speed: EXIT SUB
     c = INT(s.x / arcgCell): r = INT(s.y / arcgCell)
     toC = INT(x / arcgCell): toR = INT(y / arcgCell)
     IF c = toC AND r = toR THEN Sprite_GoTo s, x, y, speed: EXIT SUB
     IF c < 0 OR r < 0 OR c >= arcgCols OR r >= arcgRows THEN EXIT SUB
     IF toC < 0 OR toR < 0 OR toC >= arcgCols OR toR >= arcgRows THEN EXIT SUB
-    w = arcWayTo&(toC, toR)
+    w = arcWayTo&(toC, toR, avoid)
     best = arcgWay(w + r * arcgCols + c)
     IF best < 1 THEN EXIT SUB
+    IF across THEN arcWayAcross s, c, r, w, speed: EXIT SUB
     toC = -1
     FOR i = 1 TO 4
         nc = c: nr = r
@@ -718,77 +1111,71 @@ SUB Sprite_FindWay (s AS Sprite, x AS SINGLE, y AS SINGLE, speed AS SINGLE)
     IF dx < 0 THEN s.flip = -1
     IF dx > 0 THEN s.flip = 0
     s.vx = dx: s.vy = dy
-    arcSlide s, dx, dy, 0
+    arcGo s, dx, dy, 0
 END SUB
 
 ' Moves the sprite by vx, vy, through tiles, and sends it back at the edge of the map
 ' or the window: its vx or vy changes sign.
 SUB Sprite_BounceInside (s AS Sprite)
-    DIM x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE
-    IF s.hidden THEN EXIT SUB
-    s.x = s.x + s.vx: s.y = s.y + s.vy
-    arcBox s, x1, y1, x2, y2
-    IF x1 < 0 THEN s.vx = ABS(s.vx)
-    IF x2 > arcWorldW! THEN s.vx = -ABS(s.vx)
-    IF y1 < 0 THEN s.vy = ABS(s.vy)
-    IF y2 > arcWorldH! THEN s.vy = -ABS(s.vy)
-    Sprite_KeepInside s
+    IF s.hidden <> 0 OR arcgPaused <> 0 THEN EXIT SUB
+    arcLook s
+    arcBounce s
 END SUB
 
 ' Holds the sprite inside the map, or inside the window when there is no map.
 SUB Sprite_KeepInside (s AS Sprite)
-    DIM x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE
-    arcBox s, x1, y1, x2, y2
-    IF x2 > arcWorldW! THEN s.x = s.x - (x2 - arcWorldW!): x1 = x1 - (x2 - arcWorldW!)
-    IF x1 < 0 THEN s.x = s.x - x1
-    IF y2 > arcWorldH! THEN s.y = s.y - (y2 - arcWorldH!): y1 = y1 - (y2 - arcWorldH!)
-    IF y1 < 0 THEN s.y = s.y - y1
+    arcLook s
+    arcKeepIn s
 END SUB
 
 ' A sprite that leaves the map or the window on one side comes back on the other.
 SUB Sprite_WrapAround (s AS Sprite)
-    DIM x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE
-    arcBox s, x1, y1, x2, y2
-    IF x2 < 0 THEN s.x = s.x + arcWorldW! + (x2 - x1)
-    IF x1 > arcWorldW! THEN s.x = s.x - arcWorldW! - (x2 - x1)
-    IF y2 < 0 THEN s.y = s.y + arcWorldH! + (y2 - y1)
-    IF y1 > arcWorldH! THEN s.y = s.y - arcWorldH! - (y2 - y1)
+    arcBox s
+    IF arcgX2 < 0 THEN s.x = s.x + arcWorldW! + (arcgX2 - arcgX1)
+    IF arcgX1 > arcWorldW! THEN s.x = s.x - arcWorldW! - (arcgX2 - arcgX1)
+    IF arcgY2 < 0 THEN s.y = s.y + arcWorldH! + (arcgY2 - arcgY1)
+    IF arcgY1 > arcWorldH! THEN s.y = s.y - arcWorldH! - (arcgY2 - arcgY1)
 END SUB
 
 ' -1 when nothing of the sprite is inside the map, or the window when there is none.
 FUNCTION Sprite_IsOutside% (s AS Sprite)
-    DIM x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE
-    arcBox s, x1, y1, x2, y2
-    Sprite_IsOutside% = (x2 < 0 OR y2 < 0 OR x1 > arcWorldW! OR y1 > arcWorldH!)
+    arcBox s
+    Sprite_IsOutside% = (arcgX2 < 0 OR arcgY2 < 0 OR arcgX1 > arcWorldW! OR arcgY1 > arcWorldH!)
 END FUNCTION
 
 ' -1 when the two sprites touch. Only what is drawn of their pictures counts, as a
-' box; w and h of a sprite make the box smaller or larger.
+' box; w and h of a sprite make the box smaller or larger. With isRound a sprite touches
+' as a circle, and with isTilted its box is turned as the sprite is.
 FUNCTION Sprite_Touches% (s AS Sprite, other AS Sprite)
-    DIM x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE
-    DIM ox1 AS SINGLE, oy1 AS SINGLE, ox2 AS SINGLE, oy2 AS SINGLE
     IF s.hidden <> 0 OR other.hidden <> 0 OR s.pic = "" OR other.pic = "" THEN EXIT FUNCTION
-    arcBox s, x1, y1, x2, y2
-    arcBox other, ox1, oy1, ox2, oy2
-    Sprite_Touches% = (x1 < ox2 AND ox1 < x2 AND y1 < oy2 AND oy1 < y2)
+    arcLook s: arcLook other
+    Sprite_Touches% = arcTouch%(s, other)
 END FUNCTION
 
 ' The index of the first sprite of an array that this one touches, or 0: the array
 ' starts at 1.  hit = shot.TouchesAny(enemy())
 FUNCTION Sprite_TouchesAny& (s AS Sprite, others() AS Sprite)
-    DIM i AS LONG, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE
-    DIM ox1 AS SINGLE, oy1 AS SINGLE, ox2 AS SINGLE, oy2 AS SINGLE, first AS LONG, p AS LONG
+    DIM i AS LONG, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE, first AS LONG, shaped AS LONG, hit AS LONG
     IF s.hidden <> 0 OR s.pic = "" THEN EXIT FUNCTION
-    arcBox s, x1, y1, x2, y2
+    arcBox s
+    x1 = arcgX1: y1 = arcgY1: x2 = arcgX2: y2 = arcgY2
+    shaped = s.isRound OR s.isTilted
+    arcShape s, 1
     first = LBOUND(others)
     IF first < 1 THEN first = 1
     FOR i = first TO UBOUND(others)
         IF others(i).hidden = 0 THEN
             IF others(i).pic <> "" THEN
-                p = others(i).arcPic
-                IF p > 0 THEN IF arcgpName(p) <> others(i).pic THEN p = 0
-                IF p > 0 THEN arcBoxOf others(i), p, ox1, oy1, ox2, oy2 ELSE arcBox others(i), ox1, oy1, ox2, oy2
-                IF x1 < ox2 AND ox1 < x2 AND y1 < oy2 AND oy1 < y2 THEN Sprite_TouchesAny& = i: EXIT FUNCTION
+                IF others(i).arcPic > 0 THEN IF arcgpName(others(i).arcPic) <> others(i).pic THEN others(i).arcPic = 0
+                IF others(i).arcPic = 0 THEN arcLook others(i)
+                IF shaped OR others(i).isRound OR others(i).isTilted THEN
+                    arcShape others(i), 2
+                    hit = arcMeet%
+                ELSE
+                    arcBoxOf others(i)
+                    hit = (x1 < arcgX2 AND arcgX1 < x2 AND y1 < arcgY2 AND arcgY1 < y2)
+                END IF
+                IF hit THEN Sprite_TouchesAny& = i: EXIT FUNCTION
             END IF
         END IF
     NEXT
@@ -796,10 +1183,10 @@ END FUNCTION
 
 ' -1 when the point x, y is on the sprite: ship.IsAt(MouseAtX, MouseAtY).
 FUNCTION Sprite_IsAt% (s AS Sprite, x AS SINGLE, y AS SINGLE)
-    DIM x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE
     IF s.hidden <> 0 OR s.pic = "" THEN EXIT FUNCTION
-    arcBox s, x1, y1, x2, y2
-    Sprite_IsAt% = (x >= x1 AND x < x2 AND y >= y1 AND y < y2)
+    arcBox s
+    IF s.isRound <> 0 OR s.isTilted <> 0 THEN arcShape s, 1: Sprite_IsAt% = (arcLineTo!(x, y, x, y) <= 1): EXIT FUNCTION
+    Sprite_IsAt% = (x >= arcgX1 AND x < arcgX2 AND y >= arcgY1 AND y < arcgY2)
 END FUNCTION
 
 ' -1 when the sprite touches a tile of the map that is one of these letters.
@@ -822,6 +1209,139 @@ FUNCTION Sprite_DistanceTo! (s AS Sprite, other AS Sprite)
     Sprite_DistanceTo! = _HYPOT(other.x - s.x, other.y - s.y)
 END FUNCTION
 
+' Plays the frames of a picture once, from the first one on. Then the sprite has the
+' picture after$, or stays on the last frame without it. Call it once, not in every
+' frame; another pic ends it.
+SUB Sprite_PlayOnce (s AS Sprite, picture$, OPTIONAL after$ = "")
+    DIM p AS LONG
+    p = arcPicture&(picture$)
+    IF p = 0 THEN arcWarn "picture", picture$: EXIT SUB
+    s.pic = picture$: s.arcPic = p: s.frame = 0
+    s.arcSince = arcgClock: s.arcDrawn = arcgFrame
+    s.arcOnce = 1: s.arcThen = after$: s.arcOver = 0
+END SUB
+
+' -1 while the picture of PlayOnce plays.
+FUNCTION Sprite_IsPlaying% (s AS Sprite)
+    arcOnceStep s
+    Sprite_IsPlaying% = (s.arcOnce = 1)
+END FUNCTION
+
+' -1 only in the frame in which the picture of PlayOnce has ended.
+FUNCTION Sprite_PlayEnded% (s AS Sprite)
+    arcOnceStep s
+    Sprite_PlayEnded% = (s.arcOver > 0 AND s.arcOver = arcgFrame)
+END FUNCTION
+
+' The frame of its picture that the sprite shows now, from 1; 0 without a picture.
+FUNCTION Sprite_FrameNow& (s AS Sprite)
+    DIM p AS LONG
+    arcOnceStep s
+    p = arcPicOf&(s)
+    IF p THEN Sprite_FrameNow& = arcFrameOf&(s, p, 0)
+END FUNCTION
+
+' -1 only when the animation of the sprite comes to frame n: for the sound of a step or
+' the moment a sword hits.
+FUNCTION Sprite_FrameStarts% (s AS Sprite, n AS LONG)
+    DIM p AS LONG
+    arcOnceStep s
+    p = arcPicOf&(s)
+    IF p = 0 OR arcgTicked = 0 OR s.frame > 0 THEN EXIT FUNCTION
+    IF arcFrameOf&(s, p, 0) <> n THEN EXIT FUNCTION
+    IF arcgClock <= s.arcSince THEN Sprite_FrameStarts% = -1 ELSE Sprite_FrameStarts% = (arcFrameOf&(s, p, 1) <> n)
+END FUNCTION
+
+' Moves the sprite as a thing with weight: gravity pulls it down, it bounces off the
+' solid tiles with a part of its speed (1 = all of it), and friction takes a part of its
+' speed over the ground in every frame.
+SUB Sprite_Fall (s AS Sprite, OPTIONAL gravity AS SINGLE = .25, OPTIONAL bounce AS SINGLE = 0, OPTIONAL friction AS SINGLE = 0)
+    IF s.hidden <> 0 OR arcgPaused <> 0 THEN EXIT SUB
+    arcReady s
+    arcFallOn s, gravity, bounce, friction
+END SUB
+
+' Pushes two sprites that touch apart and changes their speeds as balls or boxes do:
+' larger ones are heavier. bounce 1 keeps the speed and 0 takes it. fixed = -1: the other
+' one is a wall or a bat, which stays. -1 when they touched.
+FUNCTION Sprite_BounceOff% (s AS Sprite, other AS Sprite, OPTIONAL bounce AS SINGLE = 1, OPTIONAL fixed AS LONG = 0)
+    DIM a AS SINGLE, b AS SINGLE, v AS SINGLE, nx AS SINGLE, ny AS SINGLE, deep AS SINGLE
+    IF s.hidden <> 0 OR other.hidden <> 0 OR s.pic = "" OR other.pic = "" THEN EXIT FUNCTION
+    arcLook s: arcLook other
+    arcShape s, 1: arcShape other, 2
+    IF arcMeet% = 0 THEN EXIT FUNCTION
+    Sprite_BounceOff% = -1
+    a = 1 / (arcgaW(1) * arcgaH(1) + .01)
+    IF fixed = 0 THEN b = 1 / (arcgaW(2) * arcgaH(2) + .01)
+    nx = arcgNx: ny = arcgNy: deep = arcgDeep / (a + b)
+    s.x = s.x - nx * deep * a: s.y = s.y - ny * deep * a
+    other.x = other.x + nx * deep * b: other.y = other.y + ny * deep * b
+    v = (other.vx - s.vx) * nx + (other.vy - s.vy) * ny
+    IF v >= 0 THEN EXIT FUNCTION ' they part already
+    v = -(1 + bounce) * v / (a + b)
+    s.vx = s.vx - v * a * nx: s.vy = s.vy - v * a * ny
+    other.vx = other.vx + v * b * nx: other.vy = other.vy + v * b * ny
+END FUNCTION
+
+' -1 when the sprite stands on top of another one, a lift for example, which then carries
+' it along. Call it after the sprite and the other one have moved.
+FUNCTION Sprite_StandsOn% (s AS Sprite, other AS Sprite)
+    DIM x1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE, room AS SINGLE, wall AS LONG
+    IF s.hidden <> 0 OR other.hidden <> 0 OR s.pic = "" OR other.pic = "" OR s.vy < 0 THEN EXIT FUNCTION
+    arcBox s
+    x1 = arcgX1: x2 = arcgX2: y2 = arcgY2
+    arcBox other
+    IF x2 <= arcgX1 OR x1 >= arcgX2 THEN EXIT FUNCTION
+    room = s.vy + ABS(other.vy) + 1
+    IF y2 < arcgY1 - ABS(other.vy) - .01 OR y2 > arcgY1 + room THEN EXIT FUNCTION
+    IF arcgPaused = 0 THEN
+        s.y = s.y + arcgY1 - y2
+        wall = s.hitWall
+        IF other.vx <> 0 THEN arcGo s, other.vx, 0, 0
+        IF s.hitWall = 0 THEN s.hitWall = wall
+        s.vy = 0
+    END IF
+    s.onGround = -1
+    Sprite_StandsOn% = -1
+END FUNCTION
+
+' Takes amount off the life of the sprite, unless it still blinks from the last time, and
+' lets it blink for so many frames. -1 when it was hurt.
+FUNCTION Sprite_Hurt% (s AS Sprite, OPTIONAL amount AS LONG = 1, OPTIONAL frames AS LONG = 60)
+    IF s.hidden <> 0 OR s.blink > 0 OR arcgPaused <> 0 THEN EXIT FUNCTION
+    s.life = s.life - amount
+    IF s.life < 0 THEN s.life = 0
+    s.blink = frames
+    Sprite_Hurt% = -1
+END FUNCTION
+
+' A small bar over the sprite for its life, of which most is all of it.
+SUB Sprite_DrawLife (s AS Sprite, most AS LONG, OPTIONAL ink AS _UNSIGNED LONG = &HFF60D060~&)
+    DIM w AS SINGLE
+    IF s.hidden <> 0 OR s.pic = "" OR most < 1 THEN EXIT SUB
+    arcBox s
+    w = arcgX2 - arcgX1
+    IF w < 12 THEN w = 12
+    GameBar INT((arcgX1 + arcgX2 - w) / 2 - arcgCamX + .5), INT(arcgY1 - 6 - arcgCamY + .5), w, 4, s.life / most, ink
+END SUB
+
+' -1 when no solid tile is between the two sprites.
+FUNCTION Sprite_CanSee% (s AS Sprite, other AS Sprite)
+    IF s.hidden <> 0 OR other.hidden <> 0 THEN EXIT FUNCTION
+    Sprite_CanSee% = (arcRay%(s.x, s.y, other.x, other.y) = 0)
+END FUNCTION
+
+' How many tiles FindWay goes to the point x, y; -1 when there is no way.
+FUNCTION Sprite_StepsTo& (s AS Sprite, x AS SINGLE, y AS SINGLE, OPTIONAL avoid AS STRING = "")
+    DIM c AS LONG, r AS LONG, toC AS LONG, toR AS LONG
+    Sprite_StepsTo& = -1
+    IF arcgCell = 0 OR arcgRows = 0 THEN EXIT FUNCTION
+    c = INT(s.x / arcgCell): r = INT(s.y / arcgCell): toC = INT(x / arcgCell): toR = INT(y / arcgCell)
+    IF c < 0 OR r < 0 OR c >= arcgCols OR r >= arcgRows THEN EXIT FUNCTION
+    IF toC < 0 OR toR < 0 OR toC >= arcgCols OR toR >= arcgRows THEN EXIT FUNCTION
+    Sprite_StepsTo& = arcgWay(arcWayTo&(toC, toR, avoid) + r * arcgCols + c)
+END FUNCTION
+
 ' The index of a sprite of the array that is not in the game now, or 0. For shots
 ' and the like:  i = SpareSprite(shot()): IF i THEN shot(i).Place ship.x, ship.y, "shot"
 FUNCTION SpareSprite& (all() AS Sprite)
@@ -842,9 +1362,11 @@ FUNCTION CountSprites& (all() AS Sprite)
     CountSprites& = n
 END FUNCTION
 
-' Draws every sprite of the array.
-SUB DrawSprites (all() AS Sprite)
+' Draws every sprite of the array. byFoot = -1 draws those that stand lower on the window
+' later, so that they are in front: for games seen from above.
+SUB DrawSprites (all() AS Sprite, OPTIONAL byFoot AS LONG = 0)
     DIM i AS LONG
+    IF byFoot THEN arcDrawByFoot all(): EXIT SUB
     FOR i = LBOUND(all) TO UBOUND(all)
         IF all(i).hidden = 0 THEN Sprite_Draw all(i)
     NEXT
@@ -853,16 +1375,142 @@ END SUB
 ' Moves every sprite of the array by its vx, vy, through walls, and hides those that
 ' have left the map or the window: for shots, rain and stars.
 SUB FlySprites (all() AS Sprite)
-    DIM i AS LONG
+    DIM i AS LONG, w AS SINGLE, h AS SINGLE
+    IF arcgPaused THEN EXIT SUB
+    w = arcWorldW!: h = arcWorldH!
     FOR i = LBOUND(all) TO UBOUND(all)
         IF all(i).hidden = 0 THEN
             IF all(i).pic <> "" THEN
                 all(i).x = all(i).x + all(i).vx: all(i).y = all(i).y + all(i).vy
-                IF Sprite_IsOutside(all(i)) THEN all(i).hidden = -1
+                IF all(i).arcPic > 0 THEN IF arcgpName(all(i).arcPic) <> all(i).pic THEN all(i).arcPic = 0
+                IF all(i).arcPic = 0 THEN arcLook all(i)
+                arcBoxOf all(i)
+                IF arcgX2 < 0 OR arcgY2 < 0 OR arcgX1 > w OR arcgY1 > h THEN all(i).hidden = -1
             END IF
         END IF
     NEXT
 END SUB
+
+' The next two sprites of two arrays that touch, after the pair numbered after; 0 when
+' there are no more. TouchFirst and TouchSecond say which they are:
+'   n = NextTouch(shot(), enemy())
+'   DO WHILE n
+'       shot(TouchFirst).Hide: enemy(TouchSecond).Hide
+'       n = NextTouch(shot(), enemy(), n)
+'   LOOP
+FUNCTION NextTouch& (first() AS Sprite, second() AS Sprite, OPTIONAL after AS LONG = 0)
+    DIM i AS LONG, j AS LONG, k AS LONG, n AS LONG, wide AS LONG, shaped AS LONG, hit AS LONG
+    DIM x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE
+    arcgTouchA = 0: arcgTouchB = 0
+    wide = UBOUND(second) - LBOUND(second) + 1
+    IF wide < 1 OR after < 0 THEN EXIT FUNCTION
+    arcRoomForBoxes wide
+    n = after
+    FOR i = LBOUND(first) + after \ wide TO UBOUND(first)
+        IF first(i).hidden = 0 THEN
+            IF first(i).pic <> "" THEN
+                arcBox first(i)
+                x1 = arcgX1: y1 = arcgY1: x2 = arcgX2: y2 = arcgY2
+                shaped = first(i).isRound OR first(i).isTilted
+                arcShape first(i), 1
+                FOR k = n MOD wide TO wide - 1
+                    j = LBOUND(second) + k
+                    ' the box of each one of the second array is worked out once
+                    IF arcgbCall(k) <> arcgBoxCall THEN
+                        arcgbCall(k) = arcgBoxCall: arcgbKind(k) = 0
+                        IF second(j).hidden = 0 THEN
+                            IF second(j).pic <> "" THEN
+                                IF second(j).arcPic > 0 THEN IF arcgpName(second(j).arcPic) <> second(j).pic THEN second(j).arcPic = 0
+                                IF second(j).arcPic = 0 THEN arcLook second(j)
+                                arcKeepBox second(j), k
+                            END IF
+                        END IF
+                    END IF
+                    IF arcgbKind(k) THEN
+                        IF shaped OR arcgbKind(k) = 2 THEN
+                            arcShape second(j), 2
+                            hit = arcMeet%
+                        ELSE
+                            hit = (x1 < arcgbX2(k) AND arcgbX1(k) < x2 AND y1 < arcgbY2(k) AND arcgbY1(k) < y2)
+                        END IF
+                        IF hit THEN
+                            arcgTouchA = i: arcgTouchB = j
+                            NextTouch& = (i - LBOUND(first)) * wide + k + 1
+                            EXIT FUNCTION
+                        END IF
+                    END IF
+                NEXT
+            END IF
+        END IF
+        n = 0
+    NEXT
+END FUNCTION
+
+' The index in the first and in the second array of the pair that NextTouch found.
+FUNCTION TouchFirst&
+    TouchFirst& = arcgTouchA
+END FUNCTION
+
+FUNCTION TouchSecond&
+    TouchSecond& = arcgTouchB
+END FUNCTION
+
+' Pushes the sprites of an array that touch each other apart, so that a crowd does not
+' stand on one spot. Solid tiles stop them.
+SUB SpreadSprites (all() AS Sprite)
+    DIM i AS LONG, j AS LONG, a AS LONG, b AS LONG, low AS LONG, hit AS LONG, nx AS SINGLE, ny AS SINGLE, d AS SINGLE
+    IF arcgPaused <> 0 OR UBOUND(all) <= LBOUND(all) THEN EXIT SUB
+    IF arcgGroundAge <> arcgMapAge THEN arcMakeGround
+    low = LBOUND(all)
+    arcRoomForBoxes UBOUND(all) - low + 1
+    FOR i = low TO UBOUND(all)
+        arcgbKind(i - low) = 0
+        IF all(i).hidden = 0 THEN IF all(i).pic <> "" THEN arcLook all(i): arcKeepBox all(i), i - low
+    NEXT
+    FOR i = low TO UBOUND(all) - 1
+        a = i - low
+        IF arcgbKind(a) THEN
+            FOR j = i + 1 TO UBOUND(all)
+                b = j - low
+                IF arcgbKind(b) THEN
+                    IF arcgbKind(a) = 1 AND arcgbKind(b) = 1 THEN
+                        hit = (arcgbX1(a) < arcgbX2(b) AND arcgbX1(b) < arcgbX2(a) AND arcgbY1(a) < arcgbY2(b) AND arcgbY1(b) < arcgbY2(a))
+                    ELSE
+                        hit = -1
+                    END IF
+                    IF hit THEN
+                        arcShape all(i), 1: arcShape all(j), 2
+                        IF arcMeet% THEN
+                            nx = arcgNx: ny = arcgNy: d = arcgDeep / 2
+                            arcSlide all(i), -nx * d, -ny * d, 0
+                            arcSlide all(j), nx * d, ny * d, 0
+                            arcKeepBox all(i), a: arcKeepBox all(j), b
+                        END IF
+                    END IF
+                END IF
+            NEXT
+        END IF
+    NEXT
+END SUB
+
+' The index of the first sprite of the array on the line from x1, y1 to x2, y2, or 0: for
+' a shot that is there at once. It does not see walls: ask MapHits first.
+FUNCTION SpriteOnLine& (all() AS Sprite, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE)
+    DIM i AS LONG, best AS SINGLE, t AS SINGLE
+    best = 2
+    FOR i = LBOUND(all) TO UBOUND(all)
+        IF i > 0 THEN
+            IF all(i).hidden = 0 THEN
+                IF all(i).pic <> "" THEN
+                    arcLook all(i)
+                    arcShape all(i), 1
+                    t = arcLineTo!(x1, y1, x2, y2)
+                    IF t < best THEN best = t: SpriteOnLine& = i
+                END IF
+            END IF
+        END IF
+    NEXT
+END FUNCTION
 
 '-------------------------------------------------------------------------------
 ' The map
@@ -870,28 +1518,37 @@ END SUB
 
 ' What a letter of the map looks like. kind is "solid" for walls and ground,
 ' "ledge" for ground that Move and WalkAndJump land on but can jump through from
-' below, and "" for what is only seen. The first tile gives the size of all.
+' below, and "" for what is only seen. "slope up" is a hill that Move and WalkAndJump walk
+' over, higher on the right, "slope down" on the left, and "slope 0 50" one with the height
+' of its left and right side in hundredths. The first tile gives the size of all.
 SUB MapTile (letter AS STRING, picture AS STRING, OPTIONAL kind AS STRING = "")
     DIM c AS LONG
     IF letter = "" THEN EXIT SUB
     c = ASC(letter)
     arcgTilePic(c) = arcPicture&(picture)
     IF arcgTilePic(c) = 0 THEN arcWarn "picture", picture
-    arcgTileKind(c) = 0
-    IF LCASE$(kind) = "solid" THEN arcgTileKind(c) = 1
-    IF LCASE$(kind) = "ledge" THEN arcgTileKind(c) = 2
+    arcSetKind c, kind
     IF arcgCellSet = 0 AND arcgTilePic(c) > 0 THEN arcgCell = arcgpW(arcgTilePic(c)): arcgCellSet = -1
     arcgMapAge = arcgMapAge + 1
 END SUB
 
 ' Adds a row to the foot of the map, one letter for each tile; | starts another row.
 SUB MapRow (row AS STRING)
-    DIM p AS LONG, q AS LONG
+    DIM p AS LONG, q AS LONG, r AS LONG
     IF arcgCell = 0 THEN arcgCell = 16 ' until the first MapTile
     p = 1
     DO
         q = INSTR(p, row, "|")
         IF q = 0 THEN q = LEN(row) + 1
+        IF arcgLayNow THEN
+            r = arcgLayH(arcgLayNow)
+            IF r > UBOUND(arcgLayRow, 2) THEN REDIM _PRESERVE arcgLayRow(1 TO 24, r * 2 + 8) AS STRING
+            arcgLayRow(arcgLayNow, r) = MID$(row, p, q - p)
+            arcgLayH(arcgLayNow) = r + 1
+            IF q - p > arcgLayW(arcgLayNow) THEN arcgLayW(arcgLayNow) = q - p
+            p = q + 1
+            _CONTINUE
+        END IF
         IF arcgRows > UBOUND(arcgMap) THEN REDIM _PRESERVE arcgMap(arcgRows * 2 + 8) AS STRING
         arcgMap(arcgRows) = MID$(row, p, q - p)
         arcgRows = arcgRows + 1
@@ -904,52 +1561,60 @@ END SUB
 ' Reads the map from a text file, a row in every line, instead of the one there is.
 ' -1 when it could be read.
 FUNCTION MapLoad% (file AS STRING)
-    DIM f AS LONG, row AS STRING
+    DIM f AS LONG, row AS STRING, e AS LONG
     IF _FILEEXISTS(file) = 0 THEN EXIT FUNCTION
-    MapClear
     f = FREEFILE
-    OPEN file FOR INPUT AS #f
-    DO UNTIL EOF(f)
-        LINE INPUT #f, row
-        IF RIGHT$(row, 1) = CHR$(13) THEN row = LEFT$(row, LEN(row) - 1)
-        MapRow row
-    LOOP
-    CLOSE #f
-    MapLoad% = -1
+    TRY
+        OPEN file FOR INPUT AS #f
+        MapClear
+        DO UNTIL EOF(f)
+            LINE INPUT #f, row
+            IF RIGHT$(row, 1) = CHR$(13) THEN row = LEFT$(row, LEN(row) - 1)
+            MapRow row
+        LOOP
+        CLOSE #f
+        MapLoad% = -1
+    CATCH e
+        ' another program has it open, for example
+        CLOSE #f
+    END TRY
 END FUNCTION
 
-' Takes all rows away, for the next level. The tiles stay.
+' Takes all rows, layers and objects away, for the next level. The tiles stay.
 SUB MapClear
+    arcDropLayers
     arcgRows = 0: arcgCols = 0
     arcgCamX = 0: arcgCamY = 0
     arcgMapAge = arcgMapAge + 1
 END SUB
 
-' Draws the part of the map that the camera sees.
+' Draws the part of the map that the camera sees, and the layers behind it.
 SUB MapDraw
-    DIM r AS LONG, c AS LONG, r1 AS LONG, r2 AS LONG, c1 AS LONG, c2 AS LONG, p AS LONG, x0 AS LONG, y0 AS LONG, w AS LONG, h AS LONG
-    IF arcgRows = 0 THEN EXIT SUB
-    FOR c = 0 TO 255 ' larger tiles reach into the window from beside and below it
-        p = arcgTilePic(c)
-        IF p THEN
-            IF arcgpW(p) > w THEN w = arcgpW(p)
-            IF arcgpH(p) > h THEN h = arcgpH(p)
-        END IF
+    DIM r AS LONG, c AS LONG, r1 AS LONG, r2 AS LONG, c1 AS LONG, c2 AS LONG, p AS LONG, f AS LONG, x0 AS LONG, y0 AS LONG, x AS LONG, y AS LONG, w AS LONG, h AS LONG
+    FOR c = 1 TO arcgLayN
+        IF arcgLayFront(c) = 0 AND arcgLayHidden(c) = 0 THEN arcDrawLayer c
     NEXT
-    w = w \ arcgCell: h = h \ arcgCell
-    c1 = INT(arcgCamX / arcgCell): c2 = INT((arcgCamX + arcgW) / arcgCell)
-    r1 = INT(arcgCamY / arcgCell): r2 = INT((arcgCamY + arcgH) / arcgCell)
-    c1 = c1 - w: c2 = c2 + w: r2 = r2 + h
+    IF arcgRows = 0 THEN EXIT SUB
+    IF arcgGroundAge <> arcgMapAge THEN arcMakeGround
+    arcLargestTile w, h
+    x0 = INT(.5 - arcgCamX): y0 = INT(.5 - arcgCamY)
+    c1 = INT(arcgCamX / arcgCell) - w: c2 = INT((arcgCamX + arcgW) / arcgCell) + w
+    r1 = INT(arcgCamY / arcgCell): r2 = INT((arcgCamY + arcgH) / arcgCell) + h
     IF c1 < 0 THEN c1 = 0
     IF r1 < 0 THEN r1 = 0
+    IF c2 >= arcgCols THEN c2 = arcgCols - 1
     IF r2 >= arcgRows THEN r2 = arcgRows - 1
-    x0 = INT(.5 - arcgCamX): y0 = INT(.5 - arcgCamY)
     FOR r = r1 TO r2
         FOR c = c1 TO c2
-            IF c >= LEN(arcgMap(r)) THEN EXIT FOR
-            p = arcgTilePic(ASC(arcgMap(r), c + 1))
-            ' a tile of another size stands in the middle of its place, on its foot
-            IF p THEN arcPaint p, arcFrameNow&(p, 0, 0), x0 + c * arcgCell + (arcgCell - arcgpW(p)) \ 2, y0 + (r + 1) * arcgCell - arcgpH(p), arcgpW(p), arcgpH(p), 0
+            p = arcgTilePic(arcgGround(r * arcgCols + c))
+            IF p THEN
+                f = 0
+                IF arcgpFrames(p) > 1 THEN f = INT(arcgClock * arcgpRate(p) / 60#) MOD arcgpFrames(p)
+                ' a tile of another size stands in the middle of its place, on its foot
+                w = arcgpW(p): h = arcgpH(p)
+                x = x0 + c * arcgCell + (arcgCell - w) \ 2: y = y0 + (r + 1) * arcgCell - h
+                IF x < arcgW AND y < arcgH AND x + w > 0 AND y + h > 0 THEN _PUTIMAGE (x, y), arcgpFast(p), , (f * w, 0)-(f * w + w - 1, h - 1)
+            END IF
         NEXT
     NEXT
 END SUB
@@ -965,14 +1630,18 @@ END FUNCTION
 
 ' Puts another letter at the point x, y of the world: " " takes the tile away.
 SUB MapPut (x AS SINGLE, y AS SINGLE, letter AS STRING)
-    DIM r AS LONG, c AS LONG
+    DIM r AS LONG, c AS LONG, known AS LONG
     IF arcgCell = 0 OR letter = "" THEN EXIT SUB
     r = INT(y / arcgCell): c = INT(x / arcgCell)
     IF r < 0 OR c < 0 OR r >= arcgRows OR c >= arcgCols THEN EXIT SUB
-    IF LEN(arcgMap(r)) <= c THEN arcgMap(r) = arcgMap(r) + SPACE$(c + 1 - LEN(arcgMap(r)))
+    IF LEN(arcgMap(r)) <= c THEN arcgMap(r) = arcgMap(r) + SPACE$(c + 1 - LEN(arcgMap(r))): arcgGroundAge = -1
+    IF arcgSetN THEN arcTakeCell c, r
+    arcgEdits = arcgEdits + 1
+    known = (arcgGroundAge = arcgMapAge)
     ' the ways of FindWay change only with walls
-    IF arcgTileKind(ASC(arcgMap(r), c + 1)) = 1 OR arcgTileKind(ASC(letter)) = 1 THEN arcgMapAge = arcgMapAge + 1
+    IF arcgAvoids <> 0 OR arcgTileKind(ASC(arcgMap(r), c + 1)) = 1 OR arcgTileKind(ASC(letter)) = 1 THEN arcgMapAge = arcgMapAge + 1
     MID$(arcgMap(r), c + 1, 1) = letter
+    IF known THEN arcgGround(r * arcgCols + c) = ASC(letter): arcgGroundAge = arcgMapAge
 END SUB
 
 ' How many tiles of the map are this letter.
@@ -998,14 +1667,92 @@ FUNCTION MapHeight&
     MapHeight& = arcgRows * arcgCell
 END FUNCTION
 
+' The rows after this go to another layer of the map, which is only seen: behind the map
+' (MapDraw draws it), or with front = -1 before it (MapDrawFront). It moves speed times as
+' fast as the camera. MapLayer "" goes back to the map itself.
+SUB MapLayer (name$, OPTIONAL speed AS SINGLE = 1, OPTIONAL front AS LONG = 0)
+    DIM n AS LONG
+    arcgLayNow = 0
+    IF name$ = "" THEN EXIT SUB
+    n = arcLayerAt&(name$)
+    IF n = 0 THEN
+        n = arcNewLayer&(name$, 3)
+        IF n = 0 THEN EXIT SUB
+        arcgLayParX(n) = speed: arcgLayParY(n) = speed: arcgLayFront(n) = (front <> 0)
+    END IF
+    IF arcgLayKind(n) = 3 THEN arcgLayNow = n
+END SUB
+
+' Shows a layer, or hides it with MapLayerShow name$, 0.
+SUB MapLayerShow (name$, OPTIONAL on AS LONG = -1)
+    DIM n AS LONG
+    n = arcLayerAt&(name$)
+    IF n = 0 THEN arcWarn "layer", name$ ELSE arcgLayHidden(n) = (on = 0): arcgEdits = arcgEdits + 1
+END SUB
+
+' Draws the layers that are in front of the sprites. Call it after them.
+SUB MapDrawFront
+    DIM n AS LONG
+    FOR n = 1 TO arcgLayN
+        IF arcgLayFront(n) <> 0 AND arcgLayHidden(n) = 0 THEN arcDrawLayer n
+    NEXT
+END SUB
+
+' -1 when a solid tile is on the line from x1, y1 to x2, y2: then MapHitX and MapHitY are
+' the point where the line meets the first one.
+FUNCTION MapHits% (x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE)
+    MapHits% = arcRay%(x1, y1, x2, y2)
+END FUNCTION
+
+FUNCTION MapHitX!
+    MapHitX! = arcgRayX
+END FUNCTION
+
+FUNCTION MapHitY!
+    MapHitY! = arcgRayY
+END FUNCTION
+
+' The whole map in small, at x, y of the window and no larger than w and h.
+SUB MapMini (x AS SINGLE, y AS SINGLE, w AS SINGLE, h AS SINGLE, OPTIONAL back AS _UNSIGNED LONG = &HB0000000~&)
+    DIM k AS SINGLE, pw AS LONG, ph AS LONG
+    arcgMiniK = 0
+    IF arcgRows = 0 OR arcgCols = 0 OR arcgCell = 0 OR w < 1 OR h < 1 THEN EXIT SUB
+    k = w / (arcgCols * arcgCell)
+    IF h / (arcgRows * arcgCell) < k THEN k = h / (arcgRows * arcgCell)
+    pw = CLNG(arcgCols * arcgCell * k): ph = CLNG(arcgRows * arcgCell * k)
+    IF pw < 1 THEN pw = 1
+    IF ph < 1 THEN ph = 1
+    IF pw > 2000 OR ph > 2000 THEN EXIT SUB
+    arcgMiniX = CLNG(x): arcgMiniY = CLNG(y): arcgMiniK = k
+    IF arcgMiniKey <> STR$(pw) + STR$(ph) + STR$(arcgEdits) + STR$(arcgMapAge) + STR$(back) THEN
+        arcgMiniKey = STR$(pw) + STR$(ph) + STR$(arcgEdits) + STR$(arcgMapAge) + STR$(back)
+        arcMakeMini pw, ph, back
+    END IF
+    _PUTIMAGE (arcgMiniX, arcgMiniY), arcgMiniImg, _DEST
+END SUB
+
+' A dot on the small map of MapMini for the point x, y of the world.
+SUB MapMiniDot (x AS SINGLE, y AS SINGLE, ink AS _UNSIGNED LONG, OPTIONAL size AS LONG = 2)
+    DIM px AS LONG, py AS LONG
+    IF arcgMiniK = 0 OR size < 1 THEN EXIT SUB
+    IF x < 0 OR y < 0 OR x > arcgCols * arcgCell OR y > arcgRows * arcgCell THEN EXIT SUB
+    px = INT(arcgMiniX + x * arcgMiniK - size / 2 + .5): py = INT(arcgMiniY + y * arcgMiniK - size / 2 + .5)
+    LINE (px, py)-(px + size - 1, py + size - 1), ink, BF
+END SUB
+
 '-------------------------------------------------------------------------------
 ' The camera
 '-------------------------------------------------------------------------------
 
 ' Keeps the sprite in the middle of the window, without showing what is beyond the
-' edges of the map. Call it before anything is drawn.
-SUB CameraFollow (s AS Sprite)
+' edges of the map. Call it before anything is drawn. part below 1 lets the camera glide
+' after it: .1 goes a tenth of the way in every frame.
+SUB CameraFollow (s AS Sprite, OPTIONAL part AS SINGLE = 1)
+    DIM x AS SINGLE, y AS SINGLE
+    x = arcgCamX: y = arcgCamY
     CameraAt s.x, s.y
+    IF part >= 1 OR part <= 0 THEN EXIT SUB
+    arcgCamX = x + (arcgCamX - x) * part: arcgCamY = y + (arcgCamY - y) * part
 END SUB
 
 ' Looks at the point x, y of the world, as CameraFollow does.
@@ -1053,9 +1800,10 @@ SUB GameText (x AS SINGLE, y AS SINGLE, text AS STRING, OPTIONAL ink AS _UNSIGNE
         IF arcgWordN = UBOUND(arcgwX) THEN
             n = arcgWordN * 2
             REDIM _PRESERVE arcgwX(1 TO n) AS SINGLE, arcgwY(1 TO n) AS SINGLE, arcgwText(1 TO n) AS STRING
-            REDIM _PRESERVE arcgwInk(1 TO n) AS _UNSIGNED LONG, arcgwSize(1 TO n) AS SINGLE
+            REDIM _PRESERVE arcgwInk(1 TO n) AS _UNSIGNED LONG, arcgwSize(1 TO n) AS SINGLE, arcgwPart(1 TO n) AS SINGLE
         END IF
         arcgWordN = arcgWordN + 1
+        arcgwPart(arcgWordN) = 0
         arcgwX(arcgWordN) = x: arcgwY(arcgWordN) = y
         arcgwText(arcgWordN) = text: arcgwInk(arcgWordN) = ink: arcgwSize(arcgWordN) = size
     END IF
@@ -1155,6 +1903,304 @@ SUB GameBar (x AS SINGLE, y AS SINGLE, w AS SINGLE, h AS SINGLE, part AS SINGLE,
     IF x2 > x1 AND y2 > y1 + 1 THEN LINE (x1 + 1, y1 + 1)-(x2, y2 - 1), ink, BF
 END SUB
 
+' Describes a kind of sparks in words, which Sparks throws. The same name again changes it.
+'
+'   SparkKind "fire", "yellow orange red speed .3 1 angle 0 spread 40 gravity -.02 size 3 1"
+'
+'   red #FF8000 ...  up to 8 colours, one after the other over its life (dark-red is dark red)
+'   speed a b        pixels per frame, any from a to b (.3 2)
+'   angle a spread s where they fly: 0 is up, 90 right (0), within s degrees around it (360)
+'   gravity g        the pull downwards in every frame (.08); less than 0 rises
+'   drag d           the part of the speed they lose in every frame (0)
+'   life a b         frames they live, any from a to b (18 38)
+'   size a b         pixels at the start and at the end (2 1)
+'   fade             they grow pale
+'   trail t          a line behind them, as long as t frames of their way
+'   area w h         they start anywhere in a box of this size (0 0)
+'   picture name     a picture instead of a dot, whose frames play once over the life
+SUB SparkKind (name$, settings AS STRING)
+    DIM i AS LONG, p AS LONG, w AS STRING
+    FOR i = 1 TO arcgKindN
+        IF arcghName(i) = name$ THEN EXIT FOR
+    NEXT
+    IF i > 32 THEN EXIT SUB
+    IF i > arcgKindN THEN arcgKindN = i
+    arcghName(i) = name$: arcghInkN(i) = 0: arcghPic(i) = ""
+    arcghSpeedA(i) = .3: arcghSpeedB(i) = 2: arcghAngle(i) = 0: arcghSpread(i) = 360
+    arcghPull(i) = .08: arcghDrag(i) = 0: arcghLifeA(i) = 18: arcghLifeB(i) = 38
+    arcghSizeA(i) = 2: arcghSizeB(i) = 1: arcghFade(i) = 0: arcghTail(i) = 0: arcghW(i) = 0: arcghH(i) = 0
+    p = 1
+    DO
+        w = LCASE$(arcTake$(settings, p))
+        SELECT CASE w
+            CASE "": EXIT DO
+            CASE "speed"
+                arcghSpeedA(i) = arcWithin!(arcNumber!(settings, p, .3), 0, 100)
+                arcghSpeedB(i) = arcWithin!(arcNumber!(settings, p, arcghSpeedA(i)), 0, 100)
+            CASE "angle": arcghAngle(i) = arcNumber!(settings, p, 0)
+            CASE "spread": arcghSpread(i) = arcWithin!(arcNumber!(settings, p, 360), 0, 360)
+            CASE "gravity": arcghPull(i) = arcWithin!(arcNumber!(settings, p, .08), -10, 10)
+            CASE "drag": arcghDrag(i) = arcWithin!(arcNumber!(settings, p, 0), 0, 1)
+            CASE "life"
+                arcghLifeA(i) = arcWithin!(arcNumber!(settings, p, 18), 1, 3600)
+                arcghLifeB(i) = arcWithin!(arcNumber!(settings, p, arcghLifeA(i)), 1, 3600)
+            CASE "size"
+                arcghSizeA(i) = arcWithin!(arcNumber!(settings, p, 2), 0, 200)
+                arcghSizeB(i) = arcWithin!(arcNumber!(settings, p, arcghSizeA(i)), 0, 200)
+            CASE "fade": arcghFade(i) = -1
+            CASE "trail": arcghTail(i) = arcWithin!(arcNumber!(settings, p, 4), 0, 60)
+            CASE "area"
+                arcghW(i) = arcWithin!(arcNumber!(settings, p, 0), 0, 100000)
+                arcghH(i) = arcWithin!(arcNumber!(settings, p, 0), 0, 100000)
+            CASE "picture": arcghPic(i) = arcTake$(settings, p)
+            CASE ELSE
+                IF arcghInkN(i) < 8 THEN
+                    IF LEFT$(w, 5) = "dark-" THEN w = "dark " + MID$(w, 6)
+                    arcghInkN(i) = arcghInkN(i) + 1
+                    arcghInk(i, arcghInkN(i)) = GameColor(w)
+                END IF
+        END SELECT
+    LOOP
+    IF arcghInkN(i) = 0 THEN arcghInkN(i) = 1: arcghInk(i, 1) = &HFFFFFFFF~&
+END SUB
+
+' Throws sparks of a kind from the point x, y of the world. Called in every frame it is a
+' fire, smoke or rain; a count below 1 throws one now and then: .2 in every fifth frame.
+SUB Sparks (kind$, x AS SINGLE, y AS SINGLE, OPTIONAL count AS SINGLE = 1)
+    DIM i AS LONG, k AS LONG, n AS LONG, a AS SINGLE, v AS SINGLE
+    FOR k = 1 TO arcgKindN
+        IF arcghName(k) = kind$ THEN EXIT FOR
+    NEXT
+    IF k > arcgKindN THEN arcWarn "sparks", kind$: EXIT SUB
+    IF arcgPaused THEN EXIT SUB
+    n = INT(arcWithin!(count, 0, 1000))
+    IF RND < count - n THEN n = n + 1
+    FOR i = 1 TO n
+        IF arcgSparkN = 1000 THEN EXIT SUB
+        arcgSparkN = arcgSparkN + 1
+        a = (arcghAngle(k) + (RND - .5) * arcghSpread(k)) * .01745329
+        v = arcghSpeedA(k) + RND * (arcghSpeedB(k) - arcghSpeedA(k))
+        arcgjKind(arcgSparkN) = k: arcgjAge(arcgSparkN) = 0
+        arcgjX(arcgSparkN) = x + (RND - .5) * arcghW(k): arcgjY(arcgSparkN) = y + (RND - .5) * arcghH(k)
+        arcgjVx(arcgSparkN) = SIN(a) * v: arcgjVy(arcgSparkN) = -COS(a) * v
+        arcgjLong(arcgSparkN) = arcghLifeA(k) + RND * (arcghLifeB(k) - arcghLifeA(k))
+    NEXT
+END SUB
+
+' A light at the point x, y of the world, radius pixels wide, for the next GameDark.
+' part 1 is a full light and .5 half of one.
+SUB GameLight (x AS SINGLE, y AS SINGLE, radius AS SINGLE, OPTIONAL part AS SINGLE = 1)
+    IF arcgLightN = 64 OR radius <= 0 THEN EXIT SUB
+    IF x + radius < arcgCamX OR y + radius < arcgCamY OR x - radius > arcgCamX + arcgW OR y - radius > arcgCamY + arcgH THEN EXIT SUB
+    arcgLightN = arcgLightN + 1
+    arcglX(arcgLightN) = x: arcglY(arcgLightN) = y: arcglR(arcgLightN) = radius: arcglPart(arcgLightN) = arcUnit!(part)
+END SUB
+
+' Makes all that is drawn so far dark, but for the lights of GameLight: part 1 is black
+' and .5 dusk. What is drawn after it, the score for example, stays bright.
+SUB GameDark (OPTIONAL part AS SINGLE = .85, OPTIONAL ink AS _UNSIGNED LONG = &HFF000000~&)
+    DIM i AS LONG, n AS LONG, x AS LONG, y AS LONG, x1 AS LONG, y1 AS LONG, x2 AS LONG, y2 AS LONG, a AS LONG, most AS LONG, at AS LONG
+    DIM base AS _UNSIGNED LONG, v AS _UNSIGNED LONG, r AS SINGLE, d AS SINGLE, dy AS SINGLE, cx AS SINGLE, cy AS SINGLE
+    DIM rr AS SINGLE, light AS SINGLE, half AS SINGLE, from AS LONG, till AS LONG
+    DIM sheet AS _MEM, dark AS _MEM
+    IF arcgCanvas >= -1 THEN EXIT SUB
+    most = CLNG(255 * arcUnit!(part)): base = ink AND &HFFFFFF~&
+    IF arcgLightN = 0 THEN
+        LINE (0, 0)-(arcgW - 1, arcgH - 1), base OR most * 16777216~&, BF
+        EXIT SUB
+    END IF
+    n = arcgW * arcgH
+    IF UBOUND(arcgDark) <> n - 1 THEN REDIM arcgDark(n - 1) AS _UNSIGNED LONG
+    IF arcgDarkImg < -1 THEN
+        IF _WIDTH(arcgDarkImg) <> arcgW OR _HEIGHT(arcgDarkImg) <> arcgH THEN _FREEIMAGE arcgDarkImg: arcgDarkImg = 0
+    END IF
+    IF arcgDarkImg >= -1 THEN arcgDarkImg = _NEWIMAGE(arcgW, arcgH, 32)
+    v = base OR most * 16777216~&
+    ' CLS and a copy fill the array much faster than _MEMFILL
+    _DEST arcgDarkImg: CLS , v: _DEST arcgCanvas
+    sheet = _MEMIMAGE(arcgDarkImg): dark = _MEM(arcgDark())
+    _MEMCOPY sheet, sheet.OFFSET, n * 4 TO dark, dark.OFFSET
+    FOR i = 1 TO arcgLightN
+        cx = arcglX(i) - arcgCamX: cy = arcglY(i) - arcgCamY: r = arcglR(i)
+        x1 = INT(arcWithin!(cx - r, 0, arcgW)): x2 = INT(arcWithin!(cx + r, -1, arcgW - 1))
+        y1 = INT(arcWithin!(cy - r, 0, arcgH)): y2 = INT(arcWithin!(cy + r, -1, arcgH - 1))
+        rr = r * r: light = arcglPart(i)
+        FOR y = y1 TO y2
+            dy = (y + .5 - cy) * (y + .5 - cy)
+            IF dy < rr THEN
+                at = y * arcgW
+                ' the part of the row that is in the circle, and a pixel more
+                half = SQR(rr - dy) + 2
+                from = x1: till = x2
+                IF cx - half > from THEN from = INT(cx - half)
+                IF cx + half < till THEN till = INT(cx + half)
+                FOR x = from TO till
+                    d = (dy + (x + .5 - cx) * (x + .5 - cx)) / rr
+                    IF d < 1 THEN
+                        ' lights over each other add up
+                        a = arcgDark(at + x) \ 16777216
+                        a = a * (1 - light * (1 - d))
+                        arcgDark(at + x) = base OR a * 16777216~&
+                    END IF
+                NEXT
+            END IF
+        NEXT
+    NEXT
+    _MEMCOPY dark, dark.OFFSET, n * 4 TO sheet, sheet.OFFSET
+    _MEMFREE dark: _MEMFREE sheet
+    _PUTIMAGE (0, 0), arcgDarkImg
+    arcgLightN = 0
+END SUB
+
+' Colours all that is drawn so far: part .3 of blue for the night, of red when hurt.
+SUB GameTint (ink AS _UNSIGNED LONG, OPTIONAL part AS SINGLE = .3)
+    LINE (0, 0)-(arcgW - 1, arcgH - 1), (ink AND &HFFFFFF~&) OR CLNG(255 * arcUnit!(part)) * 16777216~&, BF
+END SUB
+
+' The whole picture in one colour, which goes away in so many frames.
+SUB GameFlash (OPTIONAL ink AS _UNSIGNED LONG = &HFFFFFFFF~&, OPTIONAL frames AS LONG = 12)
+    arcgFlashInk = ink: arcgFlashLeft = frames: arcgFlashLong = frames
+END SUB
+
+' A row of hearts: now of them full, most in all. Other pictures may take their place;
+' without empty$ those that are lost are not drawn.
+SUB GameHearts (x AS SINGLE, y AS SINGLE, now AS LONG, most AS LONG, OPTIONAL full$ = "", OPTIONAL empty$ = "")
+    DIM i AS LONG, a AS STRING, b AS STRING, n AS LONG
+    a = full$: b = empty$: n = most
+    IF n > 100 THEN n = 100
+    IF a = "" THEN
+        a = CHR$(1) + "heart": b = CHR$(1) + "heart lost"
+        IF arcPicture&(a) = 0 THEN arcHeart a, _RGB32(228, 59, 68), _RGB32(255, 170, 170): arcHeart b, _RGB32(70, 60, 80), _RGB32(70, 60, 80)
+    END IF
+    FOR i = 1 TO n
+        IF i <= now THEN
+            GamePicture a, x + (i - 1) * (PictureWidth(a) + 1), y
+        ELSEIF b <> "" THEN
+            GamePicture b, x + (i - 1) * (PictureWidth(a) + 1), y
+        END IF
+    NEXT
+END SUB
+
+' A text in several lines, none wider than w: a line ends at a space or, in Thai, between
+' two letters that may be apart, and at | or CHR$(10). A Thai text with zero width spaces
+' (GameWords of the module arcadebox_thai) ends its lines only at them. The lines are 12 pixels apart at size 1, 14 with other letters than English.
+SUB GameTextBox (x AS SINGLE, y AS SINGLE, w AS SINGLE, text AS STRING, OPTIONAL ink AS _UNSIGNED LONG = &HFFFFFFFF~&, OPTIONAL size AS SINGLE = 1)
+    DIM s AS STRING, p AS LONG, q AS LONG, at AS SINGLE
+    s = arcWrap$(text, w, size) + CHR$(10)
+    p = 1: at = y
+    DO WHILE p <= LEN(s)
+        q = INSTR(p, s, CHR$(10))
+        IF q > p THEN GameText x, at, MID$(s, p, q - p), ink, size
+        at = at + arcLineHigh!(text, size)
+        p = q + 1
+    LOOP
+END SUB
+
+' How many lines GameTextBox makes of a text.
+FUNCTION GameTextLines& (text AS STRING, w AS SINGLE, OPTIONAL size AS SINGLE = 1)
+    DIM s AS STRING, p AS LONG, n AS LONG
+    s = arcWrap$(text, w, size)
+    n = 1: p = INSTR(s, CHR$(10))
+    DO WHILE p
+        n = n + 1: p = INSTR(p + 1, s, CHR$(10))
+    LOOP
+    GameTextLines& = n
+END FUNCTION
+
+' Shows a menu in the middle of the window, its first line at y: "Start|Options|End". Up
+' and down, the controller or the mouse choose; Enter, Space, the A button or a click take
+' the line, whose number is then given back in this one frame, 0 in all others. Call it in
+' every frame while the menu is there.
+FUNCTION GameMenu& (options AS STRING, y AS SINGLE, OPTIONAL ink AS _UNSIGNED LONG = &HFFFED64A~&, OPTIONAL size AS SINGLE = 1)
+    DIM n AS LONG, i AS LONG, p AS LONG, q AS LONG, s AS STRING, w AS SINGLE, x AS SINGLE, at AS SINGLE, high AS SINGLE, over AS LONG
+    IF options = "" THEN EXIT FUNCTION
+    n = 1
+    FOR i = 1 TO LEN(options)
+        IF ASC(options, i) = 124 THEN n = n + 1
+    NEXT
+    ' a menu that was not there in the frame before starts at its first line
+    IF arcgMenuFrame < arcgFrame - 1 OR arcgMenuAt < 1 THEN arcgMenuAt = 1
+    IF arcgMenuAt > n THEN arcgMenuAt = n
+    arcgMenuFrame = arcgFrame
+    IF KeyPressed("up") THEN arcgMenuAt = arcgMenuAt - 1: IF arcgMenuAt < 1 THEN arcgMenuAt = n
+    IF KeyPressed("down") THEN arcgMenuAt = arcgMenuAt + 1: IF arcgMenuAt > n THEN arcgMenuAt = 1
+    arcgMenuTurn = KeyPressed("left") - KeyPressed("right")
+    high = arcLineHigh!(options, size) + 2 * size
+    p = 1: at = y
+    FOR i = 1 TO n
+        q = INSTR(p, options, "|")
+        IF q = 0 THEN q = LEN(options) + 1
+        s = MID$(options, p, q - p)
+        p = q + 1
+        w = GameTextWidth(s, size): x = (arcgW - w) / 2
+        IF arcgMx >= x AND arcgMx < x + w AND arcgMy >= at - 2 * size AND arcgMy < at + high - 2 * size THEN
+            IF arcgMouseHit(1) THEN over = i
+            IF arcgMouseMoved THEN arcgMenuAt = i
+        END IF
+        IF i = arcgMenuAt THEN
+            GameText x - 12 * size, at, ">", ink, size
+            GameText x, at, s, ink, size
+        ELSE
+            GameText x, at, s, &HFFBEC6D4~&, size
+        END IF
+        at = at + high
+    NEXT
+    IF arcTakes% THEN GameMenu& = arcgMenuAt
+    IF over THEN GameMenu& = over: arcgMenuAt = over
+    IF arcTakes% OR over <> 0 THEN arcgMenuFrame = 0
+END FUNCTION
+
+' The line of the menu that is marked.
+FUNCTION GameMenuAt&
+    GameMenuAt& = arcgMenuAt
+END FUNCTION
+
+' -1 when left was pressed in the menu in this frame, 1 for right: to change the value of
+' the marked line, such as the volume.
+FUNCTION GameMenuTurn&
+    GameMenuTurn& = arcgMenuTurn
+END FUNCTION
+
+' Says a text in a box at the foot of the window, letter after letter, with the name of
+' who says it and a picture. Enter, Space, the A button or a click show the rest and go
+' on; a long text has several pages, and more texts wait until this one was read. The box
+' is drawn by itself, over all else.
+SUB GameSay (text AS STRING, OPTIONAL who$ = "", OPTIONAL picture$ = "")
+    IF arcgSayN = 32 OR text = "" THEN EXIT SUB
+    IF picture$ <> "" THEN IF arcPicture&(picture$) = 0 THEN arcWarn "picture", picture$
+    arcgSayN = arcgSayN + 1
+    arcgSayText(arcgSayN) = text: arcgSayWho(arcgSayN) = who$: arcgSayPic(arcgSayN) = picture$
+    IF arcgSayN = 1 THEN arcgSayAt = 1: arcgSayAge = 0: arcgSayFull = 0: arcgSayDone = 0
+END SUB
+
+' -1 while a text of GameSay is there: IF GameSaying = 0 THEN hero.MoveByKeys 2
+FUNCTION GameSaying%
+    GameSaying% = (arcgSayN > 0)
+END FUNCTION
+
+' Takes the box away, and the texts that wait.
+SUB GameSayOff
+    arcgSayN = 0: arcgSayDone = 0
+END SUB
+
+' How the box looks: the colour behind (_RGBA32 lets the game shine through) and of the
+' text, letters a second (0 shows all at once), a sound for the letters, top = -1 at the
+' head of the window.
+SUB GameSayLook (back AS _UNSIGNED LONG, OPTIONAL ink AS _UNSIGNED LONG = &HFFFFFFFF~&, OPTIONAL speed AS SINGLE = 30, OPTIONAL sound$ = "", OPTIONAL top AS LONG = 0)
+    arcgSayBack = back: arcgSayInk = ink: arcgSaySpeed = speed: arcgSaySound = sound$: arcgSayTop = top
+END SUB
+
+' Shows the box of every sprite that is drawn, the frames a second, and how many sprites
+' and sparks there are, while you write the game. 0 turns it off.
+SUB GameDebug (OPTIONAL on AS LONG = -1)
+    arcgDebug = (on <> 0): arcgRateAt = 0: arcgRateN = 0
+END SUB
+
+' Saves the picture of this frame, as the window shows it, to a PNG file.
+SUB GameShot (file AS STRING)
+    arcgShotFile = file
+END SUB
+
 '-------------------------------------------------------------------------------
 ' Sounds
 '-------------------------------------------------------------------------------
@@ -1180,8 +2226,57 @@ SUB GameSound (sound AS STRING, OPTIONAL volume AS SINGLE = 1)
         CASE "step": arcVoice 1, 900, 400, .15 * v, .04, 0
         CASE ELSE
             h = arcSoundOf&(sound)
-            IF h > 0 THEN _SNDPLAYCOPY h, arcUnit!(v) ELSE IF arcgWarn THEN IF _FILEEXISTS(sound) = 0 THEN arcWarn "sound", sound
+            IF h > 0 AND arcgPan <> 0 THEN
+                arcPlayBeside h, v
+            ELSEIF h > 0 THEN
+                _SNDPLAYCOPY h, arcUnit!(v)
+            ELSEIF arcgWarn THEN
+                IF _FILEEXISTS(sound) = 0 THEN arcWarn "sound", sound
+            END IF
     END SELECT
+END SUB
+
+' Plays a sound at the point x, y of the world: on the left or the right as the camera
+' sees it, and softer the farther it is out of the window; not at all a window away.
+SUB GameSoundAt (sound AS STRING, x AS SINGLE, y AS SINGLE, OPTIONAL volume AS SINGLE = 1)
+    DIM dx AS SINGLE, dy AS SINGLE
+    IF arcgW = 0 THEN GameSound sound, volume: EXIT SUB
+    dx = (x - arcgCamX - arcgW / 2) / (arcgW / 2): dy = (y - arcgCamY - arcgH / 2) / (arcgH / 2)
+    arcgPan = arcWithin!(dx, -1, 1) * .8: arcgPanned = -1
+    IF ABS(dy) > ABS(dx) THEN dx = dy
+    ' 1 is the edge of the window, 3 a window farther
+    IF ABS(dx) < 3 THEN GameSound sound, volume * arcUnit!((3 - ABS(dx)) / 2)
+    arcgPan = 0
+END SUB
+
+' Goes over from the music that plays to a sound file or a song of SongTrack in so many
+' frames: one becomes softer while the other becomes louder. "" fades to silence. A song
+' plays at 120 beats a minute, or at the tempo GameSong last gave it.
+SUB GameMusicFade (music$, OPTIONAL frames AS LONG = 120, OPTIONAL volume AS SINGLE = .6)
+    DIM i AS LONG, tempo AS SINGLE
+    IF music$ <> "" THEN
+        ' the same music goes on
+        IF arcgMusic > 0 AND arcgSong = 0 AND arcgMusicFile = music$ THEN EXIT SUB
+        IF arcgSong > 0 THEN IF arcgnName(arcgSong) = music$ THEN EXIT SUB
+    END IF
+    arcGoingEnds
+    IF frames < 1 THEN frames = 1
+    arcgFadeAt = 0: arcgFadeLong = frames
+    arcgTuneGoes = arcgyOn(1): arcgTuneLoud = arcgyLoud(1)
+    arcgGoing = arcgMusic: arcgGoingFile = (arcgSong = 0): arcgGoingLoud = arcgMusicLoud
+    arcgMusic = 0: arcgMusicFile = "": arcgSong = 0
+    IF music$ = "" THEN EXIT SUB
+    arcgFading = -1
+    i = arcSongAt&(music$)
+    IF i THEN
+        tempo = arcgnTempo(i)
+        IF tempo = 0 THEN tempo = 120
+        GameSong music$, tempo, volume
+    ELSE
+        GameMusic music$, volume
+    END IF
+    arcgFading = 0
+    IF arcgMusic > 0 THEN _SNDVOL arcgMusic, 0
 END SUB
 
 ' Plays a sound file again and again as the music, instead of the one that plays. The
@@ -1196,7 +2291,7 @@ SUB GameMusic (file AS STRING, OPTIONAL volume AS SINGLE = .6)
     IF _FILEEXISTS(file) = 0 THEN arcWarnFile file: EXIT SUB
     arcgMusic = _SNDOPEN(file, "STREAM")
     IF arcgMusic <= 0 THEN arcgMusic = 0: EXIT SUB
-    arcgMusicFile = file: arcgMusicLoud = volume
+    arcgMusicFile = file: arcgMusicLoud = volume: arcgMusicOnce = 0
     _SNDVOL arcgMusic, arcUnit!(volume * arcgVolume)
     _SNDLOOP arcgMusic
 END SUB
@@ -1274,19 +2369,20 @@ SUB GameSong (name$, OPTIONAL tempo AS SINGLE = 120, OPTIONAL volume AS SINGLE =
     GameMusicOff
     IF i = 0 THEN arcWarn "song", name$: EXIT SUB
     IF arcgnSound(i) < 1 THEN EXIT SUB
-    arcgSong = i: arcgMusic = arcgnSound(i): arcgMusicLoud = volume
+    arcgSong = i: arcgMusic = arcgnSound(i): arcgMusicLoud = volume: arcgMusicOnce = (again = 0)
     _SNDVOL arcgMusic, arcUnit!(volume * arcgVolume)
     IF again THEN _SNDLOOP arcgMusic ELSE _SNDPLAY arcgMusic
 END SUB
 
 ' Stops the music: a file, a song or a tune.
 SUB GameMusicOff
+    IF arcgFading = 0 THEN arcGoingEnds
     IF arcgMusic > 0 THEN
         _SNDSTOP arcgMusic
         IF arcgSong = 0 THEN _SNDCLOSE arcgMusic
     END IF
     arcgMusic = 0: arcgMusicFile = "": arcgSong = 0
-    TuneStop
+    IF arcgFading = 0 THEN TuneStop
 END SUB
 
 ' How loud everything is, from 0 to 1.
@@ -1572,13 +2668,8 @@ END SUB
 
 ' Reads a tune from a text file, as TuneLoad. -1 when there was the file.
 FUNCTION TuneFile% (tune$, file AS STRING)
-    DIM f AS LONG, s AS STRING
-    IF _FILEEXISTS(file) = 0 THEN EXIT FUNCTION
-    f = FREEFILE
-    OPEN file FOR BINARY AS #f
-    s = SPACE$(LOF(f))
-    GET #f, 1, s
-    CLOSE #f
+    DIM s AS STRING
+    IF arcReadFile%(file, s) = 0 THEN EXIT FUNCTION
     IF LEFT$(s, 3) = CHR$(239) + CHR$(187) + CHR$(191) THEN s = MID$(s, 4) ' the mark of UTF-8
     TuneLoad tune$, s
     TuneFile% = -1
@@ -1673,45 +2764,186 @@ END SUB
 ' Keeps a number until the game is played again: GameSave "best", score. It is kept
 ' for the user of the computer, by the title of the game.
 SUB GameSave (key AS STRING, value AS DOUBLE)
-    DIM f AS LONG, all AS STRING, row AS STRING, file AS STRING, was AS STRING, e AS LONG
-    file = arcSaveFile$(-1)
-    IF file = "" THEN EXIT SUB
-    was = arcSavedIn$(file)
-    TRY
-        IF _FILEEXISTS(was) THEN
-            f = FREEFILE
-            OPEN was FOR INPUT AS #f
-            DO UNTIL EOF(f)
-                LINE INPUT #f, row
-                IF arcIsRowOf%(row, key) = 0 AND row <> "" THEN all = all + row + CHR$(10)
-            LOOP
-            CLOSE #f
-        END IF
-        f = FREEFILE
-        OPEN file FOR OUTPUT AS #f
-        PRINT #f, all + arcSaveKey$(key) + "=" + LTRIM$(STR$(value))
-        CLOSE #f
-    CATCH e
-        ' a disk that cannot be written to does not stop the game
-        CLOSE #f
-    END TRY
+    arcgMark = arcSlotMark$(arcgSlot)
+    arcKeep key, LTRIM$(STR$(value))
+    arcgMark = ""
 END SUB
 
 ' The number kept with GameSave, or otherwise when there is none.
 FUNCTION GameLoad# (key AS STRING, OPTIONAL otherwise AS DOUBLE = 0)
-    DIM f AS LONG, row AS STRING, file AS STRING
-    GameLoad# = otherwise
-    file = arcSaveFile$(0)
-    IF file = "" THEN EXIT FUNCTION
-    file = arcSavedIn$(file)
-    IF _FILEEXISTS(file) = 0 THEN EXIT FUNCTION
-    f = FREEFILE
-    OPEN file FOR INPUT AS #f
-    DO UNTIL EOF(f)
-        LINE INPUT #f, row
-        IF arcIsRowOf%(row, key) THEN GameLoad# = VAL(MID$(row, _INSTRREV(row, "=") + 1))
-    LOOP
-    CLOSE #f
+    DIM found AS LONG, s AS STRING
+    arcgMark = arcSlotMark$(arcgSlot)
+    s = arcKept$(key, found)
+    arcgMark = ""
+    IF found THEN GameLoad# = VAL(s) ELSE GameLoad# = otherwise
+END FUNCTION
+
+' Keeps a text until the game is played again, as GameSave keeps a number.
+SUB GameSaveText (key AS STRING, text AS STRING)
+    arcgMark = arcSlotMark$(arcgSlot)
+    arcKeep key, text
+    arcgMark = ""
+END SUB
+
+' The text kept with GameSaveText, or otherwise$ when there is none.
+FUNCTION GameLoadText$ (key AS STRING, OPTIONAL otherwise$ = "")
+    DIM found AS LONG, s AS STRING
+    arcgMark = arcSlotMark$(arcgSlot)
+    s = arcKept$(key, found)
+    arcgMark = ""
+    IF found THEN GameLoadText$ = s ELSE GameLoadText$ = otherwise$
+END FUNCTION
+
+' GameSave and GameLoad, also of texts, mean this saved game from now on: 1, 2, 3 ... Each
+' has values of its own; 0 is the place for what belongs to all, as without slots.
+SUB GameSlot (slot AS LONG)
+    IF slot >= 0 THEN arcgSlot = slot
+END SUB
+
+' -1 when something was saved in this slot.
+FUNCTION GameSlotUsed% (slot AS LONG)
+    GameSlotUsed% = arcSlotRows%(slot, 0)
+END FUNCTION
+
+' Takes all values of a slot away.
+SUB GameSlotClear (slot AS LONG)
+    DIM had AS LONG
+    IF slot > 0 THEN had = arcSlotRows%(slot, -1)
+END SUB
+
+'-------------------------------------------------------------------------------
+' The table of the best
+'-------------------------------------------------------------------------------
+
+' Puts a score into the table, which is kept, and gives its place from 1 to 10, or 0 when
+' it is not one of the best. A game may have several tables, each with a name.
+FUNCTION HighScoreAdd& (score AS DOUBLE, name$, OPTIONAL table$ = "")
+    DIM s AS STRING, i AS LONG, at AS LONG, row AS STRING, who AS STRING, all AS STRING, n AS LONG
+    at = HighScorePlace&(score, table$)
+    IF at = 0 THEN EXIT FUNCTION
+    FOR i = 1 TO LEN(name$)
+        IF ASC(name$, i) < 32 THEN who = who + " " ELSE who = who + MID$(name$, i, 1)
+    NEXT
+    IF LEN(who) > 90 THEN
+        i = 90 ' not in the middle of a letter
+        DO WHILE i > 0 AND (ASC(who, i + 1) AND &HC0) = &H80: i = i - 1: LOOP
+        who = LEFT$(who, i)
+    END IF
+    s = arcTable$(table$)
+    FOR i = 1 TO 10
+        IF i = at THEN
+            row = LTRIM$(STR$(score)) + CHR$(9) + who
+        ELSE
+            n = n + 1
+            row = arcTableRow$(s, n)
+        END IF
+        IF row <> "" THEN all = all + row + CHR$(10)
+    NEXT
+    arcgMark = CHR$(1) + "H"
+    arcKeep table$, all
+    arcgMark = ""
+    HighScoreAdd& = at
+END FUNCTION
+
+' The place from 1 to 10 that a score would have, or 0: to ask for a name before
+' HighScoreAdd. The same score as another one is behind it.
+FUNCTION HighScorePlace& (score AS DOUBLE, OPTIONAL table$ = "")
+    DIM s AS STRING, i AS LONG, row AS STRING
+    s = arcTable$(table$)
+    FOR i = 1 TO 10
+        row = arcTableRow$(s, i)
+        IF row = "" THEN HighScorePlace& = i: EXIT FUNCTION
+        IF score > VAL(row) THEN HighScorePlace& = i: EXIT FUNCTION
+    NEXT
+END FUNCTION
+
+' The score and the name at a place of the table; 0 and "" when it is empty.
+FUNCTION HighScoreValue# (place AS LONG, OPTIONAL table$ = "")
+    HighScoreValue# = VAL(arcTableRow$(arcTable$(table$), place))
+END FUNCTION
+
+FUNCTION HighScoreName$ (place AS LONG, OPTIONAL table$ = "")
+    DIM row AS STRING
+    row = arcTableRow$(arcTable$(table$), place)
+    HighScoreName$ = MID$(row, INSTR(row, CHR$(9)) + 1)
+END FUNCTION
+
+' Empties the table.
+SUB HighScoreClear (OPTIONAL table$ = "")
+    arcgMark = CHR$(1) + "H"
+    arcKeep table$, ""
+    arcgMark = ""
+END SUB
+
+' Draws the table in the middle of the window, its first line at y; the place mark in the
+' colour ink.
+SUB HighScoreDraw (y AS SINGLE, OPTIONAL mark AS LONG = 0, OPTIONAL ink AS _UNSIGNED LONG = &HFFFED64A~&, OPTIONAL table$ = "")
+    DIM s AS STRING, i AS LONG, row AS STRING, x1 AS SINGLE, x2 AS SINGLE, c AS _UNSIGNED LONG, n AS STRING
+    x2 = arcgW - 16
+    IF x2 > 240 THEN x2 = arcgW / 2 + 112
+    x1 = arcgW - x2
+    s = arcTable$(table$)
+    FOR i = 1 TO 10
+        row = arcTableRow$(s, i)
+        IF row = "" THEN EXIT FOR
+        c = &HFFFFFFFF~&
+        IF i = mark THEN c = ink
+        n = LTRIM$(STR$(VAL(row)))
+        GameText x1, y + (i - 1) * 14, RIGHT$(" " + _TOSTR$(i), 2), c
+        GameText x1 + 24, y + (i - 1) * 14, MID$(row, INSTR(row, CHR$(9)) + 1), c
+        GameText x2 - GameTextWidth(n), y + (i - 1) * 14, n, c
+    NEXT
+END SUB
+
+'-------------------------------------------------------------------------------
+' Chance
+'-------------------------------------------------------------------------------
+
+' From now on RandomFrom, RandomChance and RandomPick give the same numbers for the same
+' seed: for levels that are made by chance and still the same for everyone. 0 ends it.
+SUB RandomSeed (seed AS LONG)
+    DIM i AS LONG, x AS DOUBLE
+    arcgRandomOn = (seed <> 0)
+    arcgRandomAt = ABS(seed * 1#)
+    arcgRandomAt = arcgRandomAt - INT(arcgRandomAt / 2147483646#) * 2147483646# + 1
+    IF seed < 0 THEN arcgRandomAt = 2147483647# - arcgRandomAt
+    IF arcgRandomAt < 1 THEN arcgRandomAt = 1
+    ' the first numbers of seeds that are near each other are near each other too
+    IF arcgRandomOn THEN FOR i = 1 TO 5: x = arcRoll01#: NEXT
+END SUB
+
+' -1 in so many of 100 cases: IF RandomChance(20) THEN drops a coin every fifth time.
+FUNCTION RandomChance% (percent AS SINGLE)
+    RandomChance% = (arcRoll01# * 100 < percent)
+END FUNCTION
+
+' One of the words between |: RandomPick$("left|right|up").
+FUNCTION RandomPick$ (words AS STRING)
+    DIM i AS LONG, n AS LONG, p AS LONG
+    n = 1
+    FOR i = 1 TO LEN(words)
+        IF ASC(words, i) = 124 THEN n = n + 1
+    NEXT
+    n = INT(arcRoll01# * n)
+    p = 1
+    FOR i = 1 TO n: p = INSTR(p, words, "|") + 1: NEXT
+    i = INSTR(p, words + "|", "|")
+    RandomPick$ = MID$(words, p, i - p)
+END FUNCTION
+
+' Smooth chance for hills, clouds and caves: a number from 0 to 1 for every point x, y,
+' near ones alike and always the same; whole numbers are a hill apart. detail adds finer
+' hills, up to 8, and another seed is another land.
+FUNCTION GameNoise! (x AS SINGLE, OPTIONAL y AS SINGLE = 0, OPTIONAL detail AS LONG = 1, OPTIONAL seed AS LONG = 0)
+    DIM i AS LONG, n AS LONG, v AS SINGLE, part AS SINGLE, total AS SINGLE, k AS DOUBLE
+    n = CLNG(arcWithin!(detail, 1, 8))
+    part = 1: k = 1
+    FOR i = 1 TO n
+        v = v + part * arcNoise!(x * k, y * k, seed + i * 101)
+        total = total + part
+        part = part / 2: k = k * 2
+    NEXT
+    GameNoise! = v / total
 END FUNCTION
 
 '===============================================================================
@@ -1746,6 +2978,12 @@ SUB arcFinish
     arcDropSheet
     _DEST arcgCanvas
     arcDrawEffects
+    IF arcgFlashLeft > 0 THEN
+        LINE (0, 0)-(arcgW - 1, arcgH - 1), (arcgFlashInk AND &HFFFFFF~&) OR CLNG(_ALPHA32(arcgFlashInk) * arcgFlashLeft / arcgFlashLong) * 16777216~&, BF
+        arcgFlashLeft = arcgFlashLeft - 1
+    END IF
+    IF arcgSayN THEN arcDrawSay
+    IF arcgDebug THEN arcDrawDebug
     arcgShakeX = 0: arcgShakeY = 0
     IF arcgShake > 0 THEN
         arcgShake = arcgShake - 1
@@ -1761,14 +2999,29 @@ SUB arcFinish
         x = arcgPutX + CLNG(arcgwX(i) * k) - arcgiPx(n) \ 2
         ' the capitals stand where the 8x8 letters would
         y = arcgPutY + CLNG((arcgwY(i) + 7 * arcgwSize(i)) * k) - arcgiBase(n)
-        _PUTIMAGE (x, y), arcgiImg(n), 0
+        IF arcgwPart(i) > 0 THEN
+            ' the first letters of it only
+            w = arcgiPx(n) \ 2 + CLNG(arcgwPart(i) * k)
+            IF w > _WIDTH(arcgiImg(n)) THEN w = _WIDTH(arcgiImg(n))
+            _PUTIMAGE (x, y)-(x + w - 1, y + _HEIGHT(arcgiImg(n)) - 1), arcgiImg(n), 0, (0, 0)-(w - 1, _HEIGHT(arcgiImg(n)) - 1)
+        ELSE
+            _PUTIMAGE (x, y), arcgiImg(n), 0
+        END IF
     NEXT
     arcgWordN = 0
+    IF arcgCoverAt < arcgCoverLong THEN arcDrawCover
+    IF arcgShotFile <> "" THEN arcWritePng arcgShotFile, arcgScreen, arcgPutX, arcgPutY, arcgPutW, arcgPutH: arcgShotFile = ""
     IF arcgWarnN THEN arcShowWarnings
-    arcFeedSound
-    arcFeedSynth
-    _DISPLAY
-    _LIMIT 60
+    IF arcgFadeLong > 0 AND arcgPaused = 0 THEN arcFadeMusic
+    ' in slow motion the picture stays for more than one frame of the screen
+    arcgWait = arcgWait + 1 / arcgSpeed
+    DO WHILE arcgWait >= .999
+        arcFeedSound
+        arcFeedSynth
+        _DISPLAY
+        _LIMIT 60
+        arcgWait = arcgWait - 1
+    LOOP
     IF arcgWantFull <> arcgFull THEN
         arcgFull = arcgWantFull
         IF arcgFull THEN _FULLSCREEN _SQUAREPIXELS ELSE _FULLSCREEN _OFF
@@ -1823,15 +3076,18 @@ SUB arcDrawEffects
             arcgShowN = arcgShowN - 1
         ELSE
             arcPaint p, f, INT(arcgsX(i) - arcgCamX - arcgpW(p) / 2 + .5), INT(arcgsY(i) - arcgCamY - arcgpH(p) / 2 + .5), arcgpW(p), arcgpH(p), 0
-            arcgsAge(i) = arcgsAge(i) + 1
+            IF arcgPaused = 0 THEN arcgsAge(i) = arcgsAge(i) + 1
             i = i + 1
         END IF
     LOOP
+    IF arcgSparkN THEN arcDrawSparks
     i = 1
     DO WHILE i <= arcgDotN
-        arcgdX(i) = arcgdX(i) + arcgdVx(i): arcgdY(i) = arcgdY(i) + arcgdVy(i)
-        arcgdVy(i) = arcgdVy(i) + .08
-        arcgdLeft(i) = arcgdLeft(i) - 1
+        IF arcgPaused = 0 THEN
+            arcgdX(i) = arcgdX(i) + arcgdVx(i): arcgdY(i) = arcgdY(i) + arcgdVy(i)
+            arcgdVy(i) = arcgdVy(i) + .08
+            arcgdLeft(i) = arcgdLeft(i) - 1
+        END IF
         IF arcgdLeft(i) <= 0 THEN
             arcgdX(i) = arcgdX(arcgDotN): arcgdY(i) = arcgdY(arcgDotN)
             arcgdVx(i) = arcgdVx(arcgDotN): arcgdVy(i) = arcgdVy(arcgDotN)
@@ -1845,11 +3101,11 @@ SUB arcDrawEffects
     LOOP
     i = 1
     DO WHILE i <= arcgPopN
-        arcgoLeft(i) = arcgoLeft(i) - 1
+        IF arcgPaused = 0 THEN arcgoLeft(i) = arcgoLeft(i) - 1
         IF arcgoLeft(i) <= 0 THEN
             arcDropPop i
         ELSE
-            arcgoY(i) = arcgoY(i) - .5
+            IF arcgPaused = 0 THEN arcgoY(i) = arcgoY(i) - .5
             GameText arcgoX(i) - arcgCamX - GameTextWidth(arcgoText(i)) / 2, arcgoY(i) - arcgCamY - 8, arcgoText(i), arcgoInk(i)
             i = i + 1
         END IF
@@ -1878,10 +3134,13 @@ SUB arcPoll
         IF k > &H40000000 THEN up = (arcgFrame >= arcgDownTill(i))
         IF up THEN arcLetGo i ELSE i = i + 1
     LOOP
-    arcgHitN = 0
+    arcgHitN = 0: arcgTyped = ""
     DO
         k = _KEYHIT
         IF k = 0 THEN EXIT DO
+        ' what is typed, as UTF-8
+        IF (k >= 32 AND k <= 126) OR k = 8 THEN arcgTyped = arcgTyped + CHR$(k)
+        IF k > &H40000000 THEN arcgTyped = arcgTyped + arcUtf8$(k - &H40000000)
         d = ABS(k)
         IF d >= 65 AND d <= 90 THEN d = d + 32
         j = arcLatinKey&(d)
@@ -1902,7 +3161,9 @@ SUB arcPoll
         END IF
     LOOP
     FOR b = 1 TO 3: arcgMouseHit(b) = 0: NEXT
+    arcgMouseMoved = 0
     DO WHILE _MOUSEINPUT
+        arcgMouseMoved = -1
         arcgMx = (_MOUSEX - arcgPutX) / arcScale!: arcgMy = (_MOUSEY - arcgPutY) / arcScale!
         FOR b = 1 TO 3
             d = (_MOUSEBUTTON(b) <> 0)
@@ -1957,21 +3218,9 @@ FUNCTION arcAsk% (asked AS STRING, pressed AS LONG)
         IF arcgActName(i) = s THEN s = arcgActKeys(i): EXIT FOR
     NEXT
     IF i > arcgActN THEN
-        SELECT CASE s
-            CASE "left": s = "arrowleft,pad left": IF arcgTwo = 0 THEN s = s + ",a"
-            CASE "right": s = "arrowright,pad right": IF arcgTwo = 0 THEN s = s + ",d"
-            CASE "up": s = "arrowup,pad up": IF arcgTwo = 0 THEN s = s + ",w"
-            CASE "down": s = "arrowdown,pad down": IF arcgTwo = 0 THEN s = s + ",s"
-            CASE "jump": s = "space,arrowup,pad a": IF arcgTwo = 0 THEN s = s + ",w"
-            CASE "fire": IF arcgJumps THEN s = "z,x,ctrl,pad x,pad r" ELSE s = "space,z,x,ctrl,pad a,pad x,pad r"
-            CASE "start": s = "enter,pad start"
-            CASE "left2": s = "a,pad2 left": arcgTwo = -1
-            CASE "right2": s = "d,pad2 right": arcgTwo = -1
-            CASE "up2": s = "w,pad2 up": arcgTwo = -1
-            CASE "down2": s = "s,pad2 down": arcgTwo = -1
-            CASE "jump2": s = "w,pad2 a": arcgTwo = -1
-            CASE "fire2": s = "q,tab,pad2 x,pad2 r": arcgTwo = -1
-        END SELECT
+        i = LEN(s)
+        IF i > 2 THEN IF ASC(s, i) = 50 THEN IF INSTR("|left2|right2|up2|down2|jump2|fire2|", "|" + s + "|") THEN arcgTwo = -1
+        IF arcUsual$(s) <> "" THEN s = arcUsual$(s)
     END IF
     p = 1
     DO WHILE p <= LEN(s)
@@ -1980,6 +3229,28 @@ FUNCTION arcAsk% (asked AS STRING, pressed AS LONG)
         IF arcKey%(LTRIM$(RTRIM$(MID$(s, p, q - p))), pressed) THEN arcAsk% = -1: EXIT FUNCTION
         p = q + 1
     LOOP
+END FUNCTION
+
+' The keys of an action that has none of SetKeys; "" when it is no action.
+FUNCTION arcUsual$ (action AS STRING)
+    DIM s AS STRING, wasd AS STRING
+    SELECT CASE action
+        CASE "left": s = "arrowleft,pad left": wasd = ",a"
+        CASE "right": s = "arrowright,pad right": wasd = ",d"
+        CASE "up": s = "arrowup,pad up": wasd = ",w"
+        CASE "down": s = "arrowdown,pad down": wasd = ",s"
+        CASE "jump": s = "space,arrowup,pad a": wasd = ",w"
+        CASE "fire": IF arcgJumps THEN s = "z,x,ctrl,pad x,pad r" ELSE s = "space,z,x,ctrl,pad a,pad x,pad r"
+        CASE "start": s = "enter,pad start"
+        CASE "left2": s = "a,pad2 left"
+        CASE "right2": s = "d,pad2 right"
+        CASE "up2": s = "w,pad2 up"
+        CASE "down2": s = "s,pad2 down"
+        CASE "jump2": s = "w,pad2 a"
+        CASE "fire2": s = "q,tab,pad2 x,pad2 r"
+    END SELECT
+    IF arcgTwo = 0 THEN s = s + wasd
+    arcUsual$ = s
 END FUNCTION
 
 FUNCTION arcKey% (s AS STRING, pressed AS LONG)
@@ -2048,6 +3319,24 @@ FUNCTION arcKey% (s AS STRING, pressed AS LONG)
     NEXT
 END FUNCTION
 
+' The name of button b of a controller, as arcKey% knows it; "" when it has none.
+FUNCTION arcButton$ (b AS LONG)
+    SELECT CASE b
+        CASE 1: arcButton$ = "a"
+        CASE 2: arcButton$ = "b"
+        CASE 3: arcButton$ = "y"
+        CASE 4: arcButton$ = "x"
+        CASE 5: arcButton$ = "l"
+        CASE 6: arcButton$ = "r"
+        CASE 9: arcButton$ = "back"
+        CASE 10: arcButton$ = "start"
+        CASE 11: arcButton$ = "up"
+        CASE 12: arcButton$ = "down"
+        CASE 13: arcButton$ = "left"
+        CASE 14: arcButton$ = "right"
+    END SELECT
+END FUNCTION
+
 '--- pictures ---
 
 ' The colours of the letters of PictureArt, and of GameColor.
@@ -2081,30 +3370,56 @@ END SUB
 
 FUNCTION arcPicture& (name$)
     DIM i AS LONG
+    STATIC last AS LONG ' most often the one asked for before
+    IF last > 0 AND last <= arcgPicN THEN IF arcgpName(last) = name$ THEN arcPicture& = last: EXIT FUNCTION
     FOR i = 1 TO arcgPicN
-        IF arcgpName(i) = name$ THEN arcPicture& = i: EXIT FUNCTION
+        IF arcgpName(i) = name$ THEN last = i: arcPicture& = i: EXIT FUNCTION
     NEXT
 END FUNCTION
 
 ' The picture of a sprite, which is looked up only when its name has changed.
 FUNCTION arcPicOf& (s AS Sprite)
     ' a sprite that was not drawn for a while starts its animation again
-    IF s.arcDrawn < arcgFrame - 1 THEN s.arcSince = arcgFrame
+    IF s.arcDrawn < arcgFrame - 1 AND s.arcOnce = 0 THEN s.arcSince = arcgClock
     s.arcDrawn = arcgFrame
     IF s.arcPic > 0 THEN IF arcgpName(s.arcPic) = s.pic THEN arcPicOf& = s.arcPic: EXIT FUNCTION
-    s.arcPic = arcPicture&(s.pic)
+    arcLook s
     IF s.arcPic = 0 THEN arcWarn "picture", s.pic
-    s.arcSince = arcgFrame
     arcPicOf& = s.arcPic
 END FUNCTION
+
+' Looks the picture of a sprite up when its name has changed: s.arcPic, 0 without one.
+' Another picture starts its animation. Then arcBoxOf, arcShape and arcSlide may be called.
+SUB arcLook (s AS Sprite)
+    IF s.arcPic > 0 THEN IF arcgpName(s.arcPic) = s.pic THEN EXIT SUB
+    s.arcPic = arcPicture&(s.pic): s.arcSince = arcgClock: s.arcOnce = 0
+END SUB
 
 FUNCTION arcFrameNow& (p AS LONG, since AS LONG, fixed AS LONG)
     DIM f AS LONG
     f = 1
     IF arcgpFrames(p) > 1 THEN
-        IF fixed > 0 THEN f = (fixed - 1) MOD arcgpFrames(p) + 1 ELSE f = INT((arcgFrame - since) * arcgpRate(p) / 60) MOD arcgpFrames(p) + 1
+        IF fixed > 0 THEN f = (fixed - 1) MOD arcgpFrames(p) + 1 ELSE f = INT((arcgClock - since) * arcgpRate(p) / 60#) MOD arcgpFrames(p) + 1
     END IF
     arcFrameNow& = f
+END FUNCTION
+
+' All bytes of a file; 0 when it cannot be read, as when another program has it open.
+FUNCTION arcReadFile% (file AS STRING, b AS STRING)
+    DIM f AS LONG, e AS LONG
+    b = ""
+    IF _FILEEXISTS(file) = 0 THEN EXIT FUNCTION
+    f = FREEFILE
+    TRY
+        OPEN file FOR BINARY ACCESS READ AS #f
+        b = SPACE$(LOF(f))
+        GET #f, 1, b
+        CLOSE #f
+        arcReadFile% = -1
+    CATCH e
+        b = ""
+        CLOSE #f
+    END TRY
 END FUNCTION
 
 FUNCTION arcLoadImage& (file AS STRING)
@@ -2114,18 +3429,8 @@ END FUNCTION
 ' The image of a sheet, which is kept until the next frame is shown: a game cuts many
 ' pictures out of the same one. A file that has changed since is loaded again.
 FUNCTION arcSheetImage& (file AS STRING)
-    DIM f AS LONG, b AS STRING, e AS LONG
-    IF _FILEEXISTS(file) = 0 THEN EXIT FUNCTION
-    f = FREEFILE
-    TRY
-        OPEN file FOR BINARY ACCESS READ AS #f
-        b = SPACE$(LOF(f))
-        GET #f, 1, b
-        CLOSE #f
-    CATCH e
-        b = "" ' _LOADIMAGE says whether it can be read
-        CLOSE #f
-    END TRY
+    DIM b AS STRING
+    IF arcReadFile%(file, b) = 0 THEN IF _FILEEXISTS(file) = 0 THEN EXIT FUNCTION
     IF arcgCutImg >= -1 OR file <> arcgCutFile OR b <> arcgCutBytes THEN
         arcDropSheet
         arcgCutImg = arcLoadImage&(file): arcgCutFile = file: arcgCutBytes = b
@@ -2151,7 +3456,8 @@ END SUB
 
 ' Takes an image as a picture, and finds the box that is drawn on in its frames.
 SUB arcAddPicture (name$, img AS LONG, w AS LONG, h AS LONG, frames AS LONG, speed AS SINGLE)
-    DIM p AS LONG, i AS LONG, x AS LONG, y AS LONG, was AS LONG, x1 AS LONG, y1 AS LONG, x2 AS LONG, y2 AS LONG, f AS LONG
+    DIM p AS LONG, i AS LONG, x AS LONG, y AS LONG, wide AS LONG, x1 AS LONG, y1 AS LONG, x2 AS LONG, y2 AS LONG, f AS LONG
+    DIM sheet AS _MEM, m AS _MEM
     p = arcPicture&(name$)
     IF p = 0 THEN
         IF arcgPicN = arcgMaxPics THEN _FREEIMAGE img: EXIT SUB
@@ -2172,12 +3478,16 @@ SUB arcAddPicture (name$, img AS LONG, w AS LONG, h AS LONG, frames AS LONG, spe
         LOOP
     END IF
     x1 = w: y1 = h: x2 = -1: y2 = -1
-    was = _SOURCE
-    _SOURCE img
+    ' the pixels in an array: POINT takes much longer
+    wide = _WIDTH(img)
+    REDIM dots(wide * h - 1) AS _UNSIGNED LONG
+    sheet = _MEMIMAGE(img): m = _MEM(dots())
+    _MEMCOPY sheet, sheet.OFFSET, wide * h * 4 TO m, m.OFFSET
+    _MEMFREE sheet: _MEMFREE m
     FOR y = 0 TO h - 1
         FOR f = 0 TO frames - 1
             FOR x = 0 TO w - 1
-                IF _ALPHA32(POINT(f * w + x, y)) > 60 THEN
+                IF dots(y * wide + f * w + x) > &H3CFFFFFF~& THEN
                     IF x < x1 THEN x1 = x
                     IF x > x2 THEN x2 = x
                     IF y < y1 THEN y1 = y
@@ -2186,7 +3496,6 @@ SUB arcAddPicture (name$, img AS LONG, w AS LONG, h AS LONG, frames AS LONG, spe
             NEXT
         NEXT
     NEXT
-    _SOURCE was
     IF x2 < 0 THEN x1 = 0: y1 = 0: x2 = w - 1: y2 = h - 1
     arcgpName(p) = name$: arcgpImg(p) = img: arcgpFast(p) = _COPYIMAGE(img, 33)
     arcgpW(p) = w: arcgpH(p) = h: arcgpFrames(p) = frames: arcgpRate(p) = speed
@@ -2199,20 +3508,24 @@ SUB arcPaint (p AS LONG, f AS LONG, x AS LONG, y AS LONG, w AS LONG, h AS LONG, 
     IF x >= arcgW OR y >= arcgH OR x + w <= 0 OR y + h <= 0 OR w < 1 OR h < 1 THEN EXIT SUB
     sx = (f - 1) * arcgpW(p)
     IF flip THEN
-        _PUTIMAGE (x + w - 1, y)-(x, y + h - 1), arcgpFast(p), _DEST, (sx, 0)-(sx + arcgpW(p) - 1, arcgpH(p) - 1)
+        _PUTIMAGE (x + w - 1, y)-(x, y + h - 1), arcgpFast(p), , (sx, 0)-(sx + arcgpW(p) - 1, arcgpH(p) - 1)
     ELSE
-        _PUTIMAGE (x, y)-(x + w - 1, y + h - 1), arcgpFast(p), _DEST, (sx, 0)-(sx + arcgpW(p) - 1, arcgpH(p) - 1)
+        _PUTIMAGE (x, y)-(x + w - 1, y + h - 1), arcgpFast(p), , (sx, 0)-(sx + arcgpW(p) - 1, arcgpH(p) - 1)
     END IF
 END SUB
 
 ' A frame turned by way 64ths of a circle. The last 400 are kept.
 FUNCTION arcTurned& (p AS LONG, f AS LONG, way AS LONG)
     DIM i AS LONG, best AS LONG, d AS LONG, img AS LONG, x AS LONG, y AS LONG, was AS LONG, from AS LONG
-    DIM ca AS SINGLE, sa AS SINGLE, mx AS SINGLE, my AS SINGLE, sx AS LONG, sy AS LONG, c AS _UNSIGNED LONG
+    DIM ca AS SINGLE, sa AS SINGLE, mx AS SINGLE, my AS SINGLE, sx AS LONG, sy AS LONG, c AS _UNSIGNED LONG, slot AS LONG
+    ' where it was the last time
+    slot = (p * 64 + way + f * 1021) AND 4095
+    i = arcgtAt(slot)
+    IF i > 0 AND i <= arcgTurnN THEN
+        IF arcgtPic(i) = p AND arcgtStep(i) = way AND arcgtFrame(i) = f THEN arcgtUsed(i) = arcgFrame: arcTurned& = i: EXIT FUNCTION
+    END IF
     FOR i = 1 TO arcgTurnN
-        IF arcgtPic(i) = p THEN
-            IF arcgtStep(i) = way AND arcgtFrame(i) = f THEN arcgtUsed(i) = arcgFrame: arcTurned& = i: EXIT FUNCTION
-        END IF
+        IF arcgtPic(i) = p AND arcgtStep(i) = way AND arcgtFrame(i) = f THEN arcgtUsed(i) = arcgFrame: arcgtAt(slot) = i: arcTurned& = i: EXIT FUNCTION
     NEXT
     IF arcgTurnN < arcgMaxTurned THEN
         arcgTurnN = arcgTurnN + 1: best = arcgTurnN
@@ -2244,38 +3557,87 @@ FUNCTION arcTurned& (p AS LONG, f AS LONG, way AS LONG)
     _DEST was: _SOURCE from
     arcgtImg(best) = _COPYIMAGE(img, 33)
     _FREEIMAGE img
-    arcgtPic(best) = p: arcgtFrame(best) = f: arcgtStep(best) = way: arcgtUsed(best) = arcgFrame
+    arcgtPic(best) = p: arcgtFrame(best) = f: arcgtStep(best) = way: arcgtUsed(best) = arcgFrame: arcgtAt(slot) = best
     arcTurned& = best
 END FUNCTION
 
 '--- sprites and the map ---
 
-' The box of a sprite in the world that touches things.
-SUB arcBox (s AS Sprite, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE)
-    DIM p AS LONG
-    p = s.arcPic
-    IF p > 0 THEN IF arcgpName(p) <> s.pic THEN p = 0
-    ' another picture starts its animation, here as in arcPicOf
-    IF p = 0 THEN p = arcPicture&(s.pic): s.arcPic = p: s.arcSince = arcgFrame
-    arcBoxOf s, p, x1, y1, x2, y2
+' What runs for every sprite in every frame has only numbers in it, and gives its results
+' in SHARED variables: the compiler makes machine code of such a SUB. A text in it, CLNG, or
+' a variable of its own that it hands on to another SUB makes it ten times as slow. So the
+' picture is looked up first, by arcLook; what is handed on is SHARED or STATIC.
+
+' The box of a sprite in the world that touches things, in arcgX1 to arcgY2.
+SUB arcBox (s AS Sprite)
+    arcLook s
+    arcBoxOf s
 END SUB
 
-' The same for a sprite whose picture p is known. Only numbers here, and DOUBLE for the
-' halves: such a SUB is called much faster than one with text in it.
-SUB arcBoxOf (s AS Sprite, p AS LONG, x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE)
-    DIM big AS SINGLE, a AS SINGLE, b AS SINGLE
-    big = s.size
-    IF big = 0 THEN big = 1
+' The same after arcLook.
+SUB arcBoxOf (s AS Sprite)
+    DIM p AS LONG, big AS SINGLE, a AS SINGLE, b AS SINGLE
+    p = s.arcPic
     IF p > 0 THEN
+        big = s.size
+        IF big = 0 THEN big = 1
         a = (arcgpX1(p) - arcgpW(p) / 2#) * big: b = (arcgpX2(p) - arcgpW(p) / 2#) * big
-        IF s.flip THEN x1 = s.x - b: x2 = s.x - a ELSE x1 = s.x + a: x2 = s.x + b
-        y1 = s.y + (arcgpY1(p) - arcgpH(p) / 2#) * big: y2 = s.y + (arcgpY2(p) - arcgpH(p) / 2#) * big
+        IF s.flip THEN arcgX1 = s.x - b: arcgX2 = s.x - a ELSE arcgX1 = s.x + a: arcgX2 = s.x + b
+        arcgY1 = s.y + (arcgpY1(p) - arcgpH(p) / 2#) * big: arcgY2 = s.y + (arcgpY2(p) - arcgpH(p) / 2#) * big
     ELSE
-        x1 = s.x: x2 = s.x: y1 = s.y: y2 = s.y
+        arcgX1 = s.x: arcgX2 = s.x: arcgY1 = s.y: arcgY2 = s.y
     END IF
     ' w and h are centred, with the foot where it was
-    IF s.w > 0 THEN x1 = s.x - s.w / 2: x2 = s.x + s.w / 2
-    IF s.h > 0 THEN y1 = y2 - s.h
+    IF s.w > 0 THEN arcgX1 = s.x - s.w / 2: arcgX2 = s.x + s.w / 2
+    IF s.h > 0 THEN arcgY1 = arcgY2 - s.h
+END SUB
+
+SUB arcBounce (s AS Sprite)
+    s.x = s.x + s.vx: s.y = s.y + s.vy
+    arcBoxOf s
+    IF arcgX1 < 0 THEN s.vx = ABS(s.vx)
+    IF arcgX2 > arcWorldW! THEN s.vx = -ABS(s.vx)
+    IF arcgY1 < 0 THEN s.vy = ABS(s.vy)
+    IF arcgY2 > arcWorldH! THEN s.vy = -ABS(s.vy)
+    arcKeepIn s
+END SUB
+
+SUB arcKeepIn (s AS Sprite)
+    arcBoxOf s
+    IF arcgX2 > arcWorldW! THEN s.x = s.x - (arcgX2 - arcWorldW!): arcgX1 = arcgX1 - (arcgX2 - arcWorldW!)
+    IF arcgX1 < 0 THEN s.x = s.x - arcgX1
+    IF arcgY2 > arcWorldH! THEN s.y = s.y - (arcgY2 - arcWorldH!): arcgY1 = arcgY1 - (arcgY2 - arcWorldH!)
+    IF arcgY1 < 0 THEN s.y = s.y - arcgY1
+END SUB
+
+' Whether two sprites in the game touch.
+FUNCTION arcTouch% (s AS Sprite, other AS Sprite)
+    DIM x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE
+    STATIC one AS LONG, two AS LONG
+    IF s.isRound <> 0 OR s.isTilted <> 0 OR other.isRound <> 0 OR other.isTilted <> 0 THEN
+        one = 1: two = 2
+        arcShape s, one: arcShape other, two
+        arcTouch% = arcMeet%
+        EXIT FUNCTION
+    END IF
+    arcBoxOf s
+    x1 = arcgX1: y1 = arcgY1: x2 = arcgX2: y2 = arcgY2
+    arcBoxOf other
+    arcTouch% = (x1 < arcgX2 AND arcgX1 < x2 AND y1 < arcgY2 AND arcgY1 < y2)
+END FUNCTION
+
+' Room for the boxes of n sprites, of which none is known yet.
+SUB arcRoomForBoxes (n AS LONG)
+    IF n > UBOUND(arcgbCall) THEN REDIM arcgbCall(n) AS LONG, arcgbKind(n) AS LONG, arcgbX1(n) AS SINGLE, arcgbY1(n) AS SINGLE, arcgbX2(n) AS SINGLE, arcgbY2(n) AS SINGLE
+    arcgBoxCall = arcgBoxCall + 1
+END SUB
+
+' Keeps the box of a sprite as number k: kind 1 a box, 2 a circle or a turned box.
+SUB arcKeepBox (s AS Sprite, k AS LONG)
+    arcBoxOf s
+    arcgbX1(k) = arcgX1: arcgbY1(k) = arcgY1: arcgbX2(k) = arcgX2: arcgbY2(k) = arcgY2
+    arcgbKind(k) = 1
+    IF s.isRound <> 0 OR s.isTilted <> 0 THEN arcgbKind(k) = 2
 END SUB
 
 FUNCTION arcWorldW!
@@ -2292,54 +3654,115 @@ FUNCTION arcUpTo! (v AS SINGLE, most AS SINGLE)
     IF v < -most THEN arcUpTo! = -most
 END FUNCTION
 
+' The letters of the map as numbers, row after row: 256 where a row is shorter. MapPut
+' keeps them right; after any other change of the map they are made again.
+SUB arcMakeGround
+    DIM r AS LONG, c AS LONG, at AS LONG, n AS LONG
+    IF arcgRows * arcgCols > UBOUND(arcgGround) THEN REDIM arcgGround(arcgRows * arcgCols) AS INTEGER
+    FOR r = 0 TO arcgRows - 1
+        n = LEN(arcgMap(r))
+        FOR c = 0 TO arcgCols - 1
+            IF c < n THEN arcgGround(at + c) = ASC(arcgMap(r), c + 1) ELSE arcgGround(at + c) = 256
+        NEXT
+        at = at + arcgCols
+    NEXT
+    arcgGroundAge = arcgMapAge
+END SUB
+
 ' The kind of a tile: 1 solid, 2 ledge. Beyond the sides of the map is solid.
 FUNCTION arcKindAt& (c AS LONG, r AS LONG)
     IF c < 0 OR c >= arcgCols THEN arcKindAt& = 1: EXIT FUNCTION
     IF r < 0 OR r >= arcgRows THEN EXIT FUNCTION
-    IF c < LEN(arcgMap(r)) THEN arcKindAt& = arcgTileKind(ASC(arcgMap(r), c + 1))
+    arcKindAt& = arcgTileKind(arcgGround(r * arcgCols + c))
 END FUNCTION
 
-' Moves a sprite by dx, dy in front of the tiles, first across and then down. Ledges
-' stop only what falls: they are nothing to a sprite that is seen from above.
+' Makes a sprite and the map ready for arcSlide.
+SUB arcReady (s AS Sprite)
+    IF arcgRows = 0 OR arcgCell = 0 THEN EXIT SUB
+    arcLook s
+    IF arcgGroundAge <> arcgMapAge THEN arcMakeGround
+END SUB
+
+' Moves a sprite by dx, dy in front of the tiles.
+SUB arcGo (s AS Sprite, dx AS SINGLE, dy AS SINGLE, ledges AS LONG)
+    arcReady s
+    arcSlide s, dx, dy, ledges
+END SUB
+
+' Move and Fall, after arcReady.
+SUB arcMoveOn (s AS Sprite)
+    STATIC ledges AS LONG
+    ledges = -1
+    arcSlide s, s.vx, s.vy, ledges
+    IF s.hitWall THEN s.vx = 0
+    IF s.hitTop <> 0 AND s.vy < 0 THEN s.vy = 0
+    IF s.onGround <> 0 AND s.vy > 0 THEN s.vy = 0
+END SUB
+
+SUB arcFallOn (s AS Sprite, gravity AS SINGLE, bounce AS SINGLE, friction AS SINGLE)
+    DIM part AS SINGLE
+    STATIC ledges AS LONG
+    ledges = -1
+    s.vy = s.vy + gravity
+    IF s.vy > 12 THEN s.vy = 12
+    arcSlide s, s.vx, s.vy, ledges
+    IF s.hitWall THEN s.vx = -s.vx * bounce
+    IF s.hitTop <> 0 AND s.vy < 0 THEN s.vy = -s.vy * bounce
+    IF s.onGround <> 0 THEN
+        ' a bounce that is no more than the pull of a few frames is rest
+        IF s.vy * bounce > gravity * 3 THEN s.vy = -s.vy * bounce ELSE s.vy = 0
+        part = friction
+        IF part < 0 THEN part = 0
+        IF part > 1 THEN part = 1
+        s.vx = s.vx * (1 - part)
+        IF friction > 0 AND ABS(s.vx) < .02 THEN s.vx = 0
+    END IF
+END SUB
+
+' The same after arcReady: first across and then down. Ledges
+' and slopes are only for what falls: they are nothing to a sprite that is seen from above.
 SUB arcSlide (s AS Sprite, dx AS SINGLE, dy AS SINGLE, ledges AS LONG)
-    DIM n AS LONG, i AS LONG, c AS LONG, r AS LONG, c1 AS LONG, c2 AS LONG, r1 AS LONG, r2 AS LONG, k AS LONG
-    DIM x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE, sx AS SINGLE, sy AS SINGLE, foot AS SINGLE, stopped AS LONG
+    DIM n AS LONG, i AS LONG, r1 AS LONG, r2 AS LONG, k AS LONG, sx AS SINGLE, sy AS SINGLE, foot AS SINGLE, stopped AS LONG, cell AS DOUBLE
+    STATIC c AS LONG, r AS LONG, c1 AS LONG, c2 AS LONG
+    ' as DOUBLE, because a LONG divides much slower
+    cell = arcgCell
+    IF arcgSlopes <> 0 AND ledges <> 0 AND arcgRows > 0 AND arcgCell > 0 THEN arcSlideOver s, dx, dy: EXIT SUB
     s.hitWall = 0: s.hitTop = 0: s.onGround = 0
     IF arcgRows = 0 OR arcgCell = 0 THEN s.x = s.x + dx: s.y = s.y + dy: EXIT SUB
     ' a sprite that was mirrored since may have its box in a wall: it goes back out
-    arcBox s, x1, y1, x2, y2
-    r1 = INT((y1 + .01) / arcgCell): r2 = INT((y2 - .01) / arcgCell)
-    c1 = INT((x1 + .01) / arcgCell): c2 = INT((x2 - .01) / arcgCell)
+    arcBoxOf s
+    r1 = INT((arcgY1 + .01) / cell): r2 = INT((arcgY2 - .01) / cell)
+    c1 = INT((arcgX1 + .01) / cell): c2 = INT((arcgX2 - .01) / cell)
     IF c2 > c1 THEN
         FOR r = r1 TO r2
-            IF arcKindAt&(c2, r) = 1 AND arcKindAt&(c1, r) <> 1 THEN s.x = s.x - (x2 - c2 * arcgCell): EXIT FOR
-            IF arcKindAt&(c1, r) = 1 AND arcKindAt&(c2, r) <> 1 THEN s.x = s.x + ((c1 + 1) * arcgCell - x1): EXIT FOR
+            IF arcKindAt&(c2, r) = 1 AND arcKindAt&(c1, r) <> 1 THEN s.x = s.x - (arcgX2 - c2 * arcgCell): EXIT FOR
+            IF arcKindAt&(c1, r) = 1 AND arcKindAt&(c2, r) <> 1 THEN s.x = s.x + ((c1 + 1) * arcgCell - arcgX1): EXIT FOR
         NEXT
     END IF
-    n = INT(ABS(dx) / (arcgCell / 2))
-    IF INT(ABS(dy) / (arcgCell / 2)) > n THEN n = INT(ABS(dy) / (arcgCell / 2))
+    n = INT(ABS(dx) / (cell / 2))
+    IF INT(ABS(dy) / (cell / 2)) > n THEN n = INT(ABS(dy) / (cell / 2))
     n = n + 1
-    sx = dx / n: sy = dy / n
+    sx = dx / CDBL(n): sy = dy / CDBL(n)
     FOR i = 1 TO n
         IF sx <> 0 THEN
             s.x = s.x + sx
-            arcBox s, x1, y1, x2, y2
-            r1 = INT((y1 + .01) / arcgCell): r2 = INT((y2 - .01) / arcgCell)
-            IF sx > 0 THEN c = INT((x2 - .001) / arcgCell) ELSE c = INT(x1 / arcgCell)
+            arcBoxOf s
+            r1 = INT((arcgY1 + .01) / cell): r2 = INT((arcgY2 - .01) / cell)
+            IF sx > 0 THEN c = INT((arcgX2 - .001) / cell) ELSE c = INT(arcgX1 / cell)
             FOR r = r1 TO r2
                 IF arcKindAt&(c, r) = 1 THEN
-                    IF sx > 0 THEN s.x = s.x - (x2 - c * arcgCell): s.hitWall = 1 ELSE s.x = s.x + ((c + 1) * arcgCell - x1): s.hitWall = -1
+                    IF sx > 0 THEN s.x = s.x - (arcgX2 - c * arcgCell): s.hitWall = 1 ELSE s.x = s.x + ((c + 1) * arcgCell - arcgX1): s.hitWall = -1
                     sx = 0
                     EXIT FOR
                 END IF
             NEXT
         END IF
         IF sy <> 0 THEN
-            arcBox s, x1, y1, x2, y2
-            foot = y2
-            s.y = s.y + sy: y1 = y1 + sy: y2 = y2 + sy
-            c1 = INT((x1 + .01) / arcgCell): c2 = INT((x2 - .01) / arcgCell)
-            IF sy > 0 THEN r = INT((y2 - .001) / arcgCell) ELSE r = INT(y1 / arcgCell)
+            arcBoxOf s
+            foot = arcgY2
+            s.y = s.y + sy: arcgY1 = arcgY1 + sy: arcgY2 = arcgY2 + sy
+            c1 = INT((arcgX1 + .01) / cell): c2 = INT((arcgX2 - .01) / cell)
+            IF sy > 0 THEN r = INT((arcgY2 - .001) / cell) ELSE r = INT(arcgY1 / cell)
             stopped = 0
             FOR c = c1 TO c2
                 k = arcKindAt&(c, r)
@@ -2349,7 +3772,7 @@ SUB arcSlide (s AS Sprite, dx AS SINGLE, dy AS SINGLE, ledges AS LONG)
                 END IF
             NEXT
             IF stopped THEN
-                IF sy > 0 THEN s.y = s.y - (y2 - r * arcgCell): s.onGround = -1 ELSE s.y = s.y + ((r + 1) * arcgCell - y1): s.hitTop = -1
+                IF sy > 0 THEN s.y = s.y - (arcgY2 - r * arcgCell): s.onGround = -1 ELSE s.y = s.y + ((r + 1) * arcgCell - arcgY1): s.hitTop = -1
                 sy = 0
             END IF
         END IF
@@ -2358,24 +3781,60 @@ END SUB
 
 ' Whether a sprite is on a tile with one of the letters, and which tile that is.
 FUNCTION arcTileUnder% (s AS Sprite, letters AS STRING, r AS LONG, c AS LONG)
-    DIM x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE
+    DIM k AS LONG
     IF s.hidden <> 0 OR arcgRows = 0 THEN EXIT FUNCTION
-    arcBox s, x1, y1, x2, y2
-    FOR r = INT(y1 / arcgCell) TO INT((y2 - .01) / arcgCell)
+    IF arcgGroundAge <> arcgMapAge THEN arcMakeGround
+    arcBox s
+    FOR r = INT(arcgY1 / arcgCell) TO INT((arcgY2 - .01) / arcgCell)
         IF r >= 0 AND r < arcgRows THEN
-            FOR c = INT(x1 / arcgCell) TO INT((x2 - .01) / arcgCell)
-                IF c >= 0 AND c < LEN(arcgMap(r)) THEN
-                    IF INSTR(letters, MID$(arcgMap(r), c + 1, 1)) THEN arcTileUnder% = -1: EXIT FUNCTION
+            FOR c = INT(arcgX1 / arcgCell) TO INT((arcgX2 - .01) / arcgCell)
+                IF c >= 0 AND c < arcgCols THEN
+                    k = arcgGround(r * arcgCols + c)
+                    IF k < 256 THEN IF INSTR(letters, CHR$(k)) THEN arcTileUnder% = -1: EXIT FUNCTION
                 END IF
             NEXT
         END IF
     NEXT
 END FUNCTION
 
+' Draws an array of sprites from the one whose foot is highest to the lowest.
+SUB arcDrawByFoot (all() AS Sprite)
+    DIM i AS LONG, j AS LONG, n AS LONG, k AS LONG, room AS LONG, f AS SINGLE, a AS LONG
+    IF UBOUND(all) < LBOUND(all) THEN EXIT SUB
+    REDIM at(1 TO UBOUND(all) - LBOUND(all) + 1) AS LONG, foot(1 TO UBOUND(all) - LBOUND(all) + 1) AS SINGLE
+    FOR i = LBOUND(all) TO UBOUND(all)
+        IF all(i).hidden = 0 THEN
+            IF all(i).pic <> "" THEN
+                IF all(i).arcPic > 0 THEN IF arcgpName(all(i).arcPic) <> all(i).pic THEN all(i).arcPic = 0
+                IF all(i).arcPic = 0 THEN arcLook all(i)
+                arcBoxOf all(i)
+                n = n + 1: at(n) = i: foot(n) = arcgY2
+            END IF
+        END IF
+    NEXT
+    room = n \ 2
+    DO WHILE room > 0
+        FOR i = room + 1 TO n
+            j = i: f = foot(i): a = at(i)
+            DO WHILE j > room
+                k = j - room
+                IF foot(k) < f OR (foot(k) = f AND at(k) < a) THEN EXIT DO
+                foot(j) = foot(k): at(j) = at(k)
+                j = k
+            LOOP
+            foot(j) = f: at(j) = a
+        NEXT
+        room = room \ 2
+    LOOP
+    FOR i = 1 TO n: Sprite_Draw all(at(i)): NEXT
+END SUB
+
 ' For every tile, the number of steps to the tile c, r; -1 without a way. Gives where
-' they start in arcgWay. The ways to the last 16 places are kept.
-FUNCTION arcWayTo& (c AS LONG, r AS LONG)
-    DIM i AS LONG, best AS LONG, n AS LONG, at AS LONG, head AS LONG, tail AS LONG, t AS LONG, d AS LONG, j AS LONG, tc AS LONG
+' they start in arcgWay. Tiles with a letter of avoid are walls too. The ways to the last
+' 16 places are kept.
+FUNCTION arcWayTo& (c AS LONG, r AS LONG, OPTIONAL avoid AS STRING = "")
+    DIM i AS LONG, best AS LONG, n AS LONG, at AS LONG, head AS LONG, tail AS LONG, t AS LONG, d AS LONG, j AS LONG, tc AS LONG, shut(0 TO 256) AS LONG
+    IF avoid <> "" THEN arcgAvoids = -1
     n = arcgRows * arcgCols
     IF n <> arcgWaySize THEN
         REDIM arcgWay(n) AS LONG, arcgQueue(n) AS LONG
@@ -2384,7 +3843,7 @@ FUNCTION arcWayTo& (c AS LONG, r AS LONG)
     END IF
     best = 1
     FOR i = 1 TO 16
-        IF arcgWayAge(i) = arcgMapAge AND arcgWayTo(i) = r * arcgCols + c THEN
+        IF arcgWayAge(i) = arcgMapAge AND arcgWayTo(i) = r * arcgCols + c AND arcgWayNot(i) = avoid THEN
             arcgWayUsed(i) = arcgFrame
             arcWayTo& = (i - 1) * n
             EXIT FUNCTION
@@ -2392,10 +3851,14 @@ FUNCTION arcWayTo& (c AS LONG, r AS LONG)
         IF arcgWayAge(i) <> arcgMapAge THEN arcgWayUsed(i) = -1 ' of a map that has changed
         IF arcgWayUsed(i) < arcgWayUsed(best) THEN best = i
     NEXT
-    arcgWayAge(best) = arcgMapAge: arcgWayTo(best) = r * arcgCols + c: arcgWayUsed(best) = arcgFrame
+    arcgWayAge(best) = arcgMapAge: arcgWayTo(best) = r * arcgCols + c: arcgWayNot(best) = avoid: arcgWayUsed(best) = arcgFrame
     at = (best - 1) * n
     IF UBOUND(arcgWay) < at + n THEN REDIM _PRESERVE arcgWay(at + n) AS LONG
     FOR i = at TO at + n - 1: arcgWay(i) = -1: NEXT
+    ' what is no way: solid tiles and the letters of avoid
+    IF arcgGroundAge <> arcgMapAge THEN arcMakeGround
+    FOR i = 0 TO 255: shut(i) = (arcgTileKind(i) = 1): NEXT
+    FOR i = 1 TO LEN(avoid): shut(ASC(avoid, i)) = -1: NEXT
     arcgQueue(0) = r * arcgCols + c: tail = 1
     arcgWay(at + arcgQueue(0)) = 0
     DO WHILE head < tail
@@ -2412,7 +3875,7 @@ FUNCTION arcWayTo& (c AS LONG, r AS LONG)
             END SELECT
             IF j >= 0 AND j < n THEN
                 IF arcgWay(at + j) < 0 THEN
-                    IF arcKindAt&(j MOD arcgCols, j \ arcgCols) <> 1 THEN
+                    IF shut(arcgGround(j)) = 0 THEN
                         arcgWay(at + j) = d
                         arcgQueue(tail) = j: tail = tail + 1
                     END IF
@@ -2456,19 +3919,19 @@ SUB arcVoice (wave AS LONG, from AS SINGLE, upTo AS SINGLE, loud AS SINGLE, seco
     NEXT
     arcgvWave(best) = wave: arcgvFrom(best) = from / rate: arcgvTo(best) = upTo / rate: arcgvLoud(best) = loud
     arcgvLong(best) = seconds * rate: arcgvLeft(best) = arcgvLong(best): arcgvWait(best) = wait * rate
-    arcgvPhase(best) = 0: arcgvNoise(best) = 0
+    arcgvPhase(best) = 0: arcgvNoise(best) = 0: arcgvPan(best) = arcgPan
     arcgVoices = -1
 END SUB
 
 ' Works out the tones sample by sample, a few frames ahead. Nothing is done while no
 ' tone sounds.
 SUB arcFeedSound
-    DIM n AS LONG, i AS LONG, v AS LONG, o AS SINGLE, part AS SINGLE, alive AS LONG
+    DIM n AS LONG, i AS LONG, v AS LONG, o AS SINGLE, part AS SINGLE, alive AS LONG, x AS SINGLE
     IF arcgVoices = 0 THEN EXIT SUB
     n = CLNG((.06 - _SNDRAWLEN) * _SNDRATE)
     IF n > 6000 THEN n = 6000
     FOR i = 1 TO n
-        o = 0: alive = 0
+        o = 0: alive = 0: arcgLeftOff = 0: arcgRightOff = 0
         FOR v = 1 TO arcgMaxVoices
             IF arcgvLeft(v) > 0 THEN
                 alive = -1
@@ -2479,18 +3942,24 @@ SUB arcFeedSound
                     arcgvPhase(v) = arcgvPhase(v) + arcgvTo(v) + (arcgvFrom(v) - arcgvTo(v)) * part
                     IF arcgvPhase(v) >= 1 THEN arcgvPhase(v) = arcgvPhase(v) - INT(arcgvPhase(v)): arcgvNoise(v) = RND * 2 - 1
                     SELECT CASE arcgvWave(v)
-                        CASE 0: IF arcgvPhase(v) < .5 THEN o = o + arcgvLoud(v) * part ELSE o = o - arcgvLoud(v) * part
-                        CASE 1: o = o + arcgvNoise(v) * arcgvLoud(v) * part
-                        CASE 2: o = o + SIN(arcgvPhase(v) * 6.2831853) * arcgvLoud(v) * part
+                        CASE 0: IF arcgvPhase(v) < .5 THEN x = arcgvLoud(v) * part ELSE x = -arcgvLoud(v) * part
+                        CASE 1: x = arcgvNoise(v) * arcgvLoud(v) * part
+                        CASE 2: x = SIN(arcgvPhase(v) * 6.2831853) * arcgvLoud(v) * part
                     END SELECT
+                    o = o + x
+                    IF arcgvPan(v) > 0 THEN arcgLeftOff = arcgLeftOff + x * arcgvPan(v) ELSE arcgRightOff = arcgRightOff - x * arcgvPan(v)
                     arcgvLeft(v) = arcgvLeft(v) - 1
                 END IF
             END IF
         NEXT
         IF alive = 0 THEN arcgVoices = 0: EXIT FOR
-        IF o > 1 THEN o = 1
-        IF o < -1 THEN o = -1
-        _SNDRAW o
+        IF arcgPanned THEN
+            _SNDRAW arcWithin!(o - arcgLeftOff, -1, 1), arcWithin!(o - arcgRightOff, -1, 1)
+        ELSE
+            IF o > 1 THEN o = 1
+            IF o < -1 THEN o = -1
+            _SNDRAW o
+        END IF
     NEXT
 END SUB
 
@@ -3019,6 +4488,7 @@ SUB arcPlaySound (i AS LONG, loud AS SINGLE)
         IF arcgmAge(v) > arcgmAge(best) THEN best = v
     NEXT
     arcStartVoice best, i, arcgeNote(i), loud, arcHeld&(i, arcgyRate(1)), arcgyRate(1)
+    arcgmPan(best) = arcgPan
 END SUB
 
 ' Ends all that a player plays at once.
@@ -3061,58 +4531,66 @@ SUB arcReleaseVoice (v AS LONG)
     IF arcgmOn(v) <> 0 AND arcgmRel(v) < 0 THEN arcgmRel(v) = arcgmAge(v): arcgmRelLvl(v) = arcgmLvl(v)
 END SUB
 
-' The next sample of a voice. Its pitch is worked out every 32 samples.
-FUNCTION arcVoiceOut! (v AS LONG)
-    DIM i AS LONG, k AS LONG, t AS SINGLE, lvl AS SINGLE, o AS SINGLE, x AS SINGLE, ph AS SINGLE, d AS SINGLE, b AS LONG
+' Adds n samples of a voice to arcgRun, from the sample at on. Its pitch is worked out
+' every 32 samples.
+SUB arcVoiceRun (v AS LONG, at AS LONG, n AS LONG, loud AS SINGLE, panned AS LONG)
+    DIM j AS LONG, volume AS SINGLE, vol AS SINGLE, pan AS SINGLE, lowK AS SINGLE, i AS LONG, k AS LONG, t AS SINGLE, lvl AS SINGLE, o AS SINGLE, x AS SINGLE, ph AS SINGLE, d AS SINGLE, b AS LONG
     i = arcgmIns(v)
-    IF arcgmRel(v) < 0 AND arcgmGate(v) >= 0 AND arcgmAge(v) >= arcgmGate(v) THEN arcgmRel(v) = arcgmAge(v): arcgmRelLvl(v) = arcgmLvl(v)
-    t = arcgmAge(v) / arcgmRate(v)
-    IF arcgmRel(v) >= 0 THEN
-        d = arcgeRelease(i) * arcgmRate(v)
-        IF d < 1 THEN lvl = 0 ELSE lvl = arcgmRelLvl(v) * (1 - (arcgmAge(v) - arcgmRel(v)) / d)
-        IF lvl <= 0 THEN arcgmOn(v) = 0: EXIT FUNCTION
-    ELSEIF t < arcgeAttack(i) THEN
-        lvl = t / arcgeAttack(i)
-    ELSEIF t < arcgeAttack(i) + arcgeDecay(i) THEN
-        lvl = 1 - (1 - arcgeSustain(i)) * (t - arcgeAttack(i)) / arcgeDecay(i)
-    ELSE
-        lvl = arcgeSustain(i)
-        IF lvl <= 0 THEN arcgmOn(v) = 0: EXIT FUNCTION
-    END IF
-    arcgmLvl(v) = lvl
-    IF (arcgmAge(v) AND 31) = 0 THEN
-        arcPitch v
-        IF arcgmOn(v) = 0 THEN EXIT FUNCTION
-    END IF
-    FOR k = 1 TO arcgeOscN(i)
-        ph = arcgmPhase(v, k) + arcgmStep(v, k)
-        IF ph >= 1 THEN
-            ph = ph - INT(ph)
-            IF arcgeWave(i, k) = 4 THEN
-                b = arcgmBits(v, k)
-                b = (b \ 2) OR (((b XOR (b \ 2)) AND 1) * 16384)
-                arcgmBits(v, k) = b
-                arcgmHiss(v, k) = (b AND 1) * 2 - 1
-            END IF
+    volume = arcgeVolume(i): vol = arcgmVol(v): pan = arcgmPan(v): lowK = arcgmLowK(v)
+    FOR j = at TO at + n - 1
+        o = 0
+        IF arcgmRel(v) < 0 AND arcgmGate(v) >= 0 AND arcgmAge(v) >= arcgmGate(v) THEN arcgmRel(v) = arcgmAge(v): arcgmRelLvl(v) = arcgmLvl(v)
+        t = arcgmAge(v) / arcgmRate(v)
+        IF arcgmRel(v) >= 0 THEN
+            d = arcgeRelease(i) * arcgmRate(v)
+            IF d < 1 THEN lvl = 0 ELSE lvl = arcgmRelLvl(v) * (1 - (arcgmAge(v) - arcgmRel(v)) / d)
+            IF lvl <= 0 THEN arcgmOn(v) = 0: EXIT FOR
+        ELSEIF t < arcgeAttack(i) THEN
+            lvl = t / arcgeAttack(i)
+        ELSEIF t < arcgeAttack(i) + arcgeDecay(i) THEN
+            lvl = 1 - (1 - arcgeSustain(i)) * (t - arcgeAttack(i)) / arcgeDecay(i)
+        ELSE
+            lvl = arcgeSustain(i)
+            IF lvl <= 0 THEN arcgmOn(v) = 0: EXIT FOR
         END IF
-        arcgmPhase(v, k) = ph
-        SELECT CASE arcgeWave(i, k)
-            CASE 0
-                d = arcgeDuty(i, k) + arcgmDuty(v)
-                IF d < .01 THEN d = .01
-                IF d > .99 THEN d = .99
-                IF ph < d THEN x = 1 ELSE x = -1
-            CASE 1: IF ph < .5 THEN x = 1 - ABS(4 * ph - 1) ELSE x = ABS(4 * ph - 3) - 1
-            CASE 2: IF ph < .5 THEN x = 2 * ph ELSE x = 2 * ph - 2
-            CASE 3: x = SIN(6.2831853 * ph)
-            CASE ELSE: x = arcgmHiss(v, k)
-        END SELECT
-        o = o + x * arcgeMix(i, k)
+        arcgmLvl(v) = lvl
+        IF (arcgmAge(v) AND 31) = 0 THEN
+            arcPitch v
+            IF arcgmOn(v) = 0 THEN EXIT FOR
+        END IF
+        FOR k = 1 TO arcgeOscN(i)
+            ph = arcgmPhase(v, k) + arcgmStep(v, k)
+            IF ph >= 1 THEN
+                ph = ph - INT(ph)
+                IF arcgeWave(i, k) = 4 THEN
+                    b = arcgmBits(v, k)
+                    b = (b \ 2) OR (((b XOR (b \ 2)) AND 1) * 16384)
+                    arcgmBits(v, k) = b
+                    arcgmHiss(v, k) = (b AND 1) * 2 - 1
+                END IF
+            END IF
+            arcgmPhase(v, k) = ph
+            SELECT CASE arcgeWave(i, k)
+                CASE 0
+                    d = arcgeDuty(i, k) + arcgmDuty(v)
+                    IF d < .01 THEN d = .01
+                    IF d > .99 THEN d = .99
+                    IF ph < d THEN x = 1 ELSE x = -1
+                CASE 1: IF ph < .5 THEN x = 1 - ABS(4 * ph - 1) ELSE x = ABS(4 * ph - 3) - 1
+                CASE 2: IF ph < .5 THEN x = 2 * ph ELSE x = 2 * ph - 2
+                CASE 3: x = SIN(6.2831853 * ph)
+                CASE ELSE: x = arcgmHiss(v, k)
+            END SELECT
+            o = o + x * arcgeMix(i, k)
+        NEXT
+        IF lowK > 0 THEN arcgmLow(v) = arcgmLow(v) + lowK * (o - arcgmLow(v)): o = arcgmLow(v)
+        arcgmAge(v) = arcgmAge(v) + 1
+        x = o * lvl * volume * vol
+        arcgRun(j) = arcgRun(j) + x * loud
+        IF panned THEN IF pan > 0 THEN arcgRunLeft(j) = arcgRunLeft(j) + x * pan ELSE arcgRunRight(j) = arcgRunRight(j) - x * pan
     NEXT
-    IF arcgmLowK(v) > 0 THEN arcgmLow(v) = arcgmLow(v) + arcgmLowK(v) * (o - arcgmLow(v)): o = arcgmLow(v)
-    arcgmAge(v) = arcgmAge(v) + 1
-    arcVoiceOut! = o * lvl * arcgeVolume(i) * arcgmVol(v)
-END FUNCTION
+    IF arcgmOn(v) = 0 AND j > arcgRunEnd THEN arcgRunEnd = j
+END SUB
 
 ' The pitch of a voice now: its note, what moves it, and the steps of its oscillators.
 SUB arcPitch (v AS LONG)
@@ -3157,27 +4635,44 @@ SUB arcPitch (v AS LONG)
     NEXT
 END SUB
 
-' One sample of a player: its tune goes on, and its voices sound together.
-FUNCTION arcMixOne! (pl AS LONG)
-    DIM v AS LONG, base AS LONG, o AS SINGLE
-    base = (pl - 1) * 24
-    IF arcgyOn(pl) <> 0 AND arcgyPaused(pl) = 0 THEN
-        DO WHILE arcgyLeft(pl) <= 0 AND arcgyOn(pl) <> 0
-            arcTuneRow pl
-        LOOP
-        arcgyLeft(pl) = arcgyLeft(pl) - 1
-    END IF
-    FOR v = base + 1 TO base + 24
-        IF arcgmOn(v) THEN
-            IF v > base + 8 AND v <= base + 16 THEN
-                ' the voices of the tune are held while it pauses
-                IF arcgyPaused(pl) = 0 THEN o = o + arcVoiceOut!(v) * arcgyLoud(pl)
-            ELSE
-                o = o + arcVoiceOut!(v)
-            END IF
+' Works out the next n samples of a player in arcgRun, 8192 at most: its tune goes on, and
+' its voices sound together. Each voice does all samples up to the next row of the tune at
+' once, which is much faster than one sample of every voice after the other.
+SUB arcMixRun (pl AS LONG, n AS LONG)
+    DIM v AS LONG, first AS LONG, i AS LONG, tune AS LONG
+    STATIC at AS LONG, m AS LONG, loud AS SINGLE, panned AS LONG
+    first = (pl - 1) * 24
+    FOR i = 0 TO n - 1: arcgRun(i) = 0: arcgRunLeft(i) = 0: arcgRunRight(i) = 0: NEXT
+    arcgRunEnd = 0
+    at = 0
+    DO WHILE at < n
+        m = n - at
+        IF arcgyOn(pl) <> 0 AND arcgyPaused(pl) = 0 THEN
+            DO WHILE arcgyLeft(pl) <= 0 AND arcgyOn(pl) <> 0
+                arcTuneRow pl
+            LOOP
+            IF arcgyOn(pl) = 0 THEN arcgRunEnd = at
+            IF arcgyLeft(pl) > 0 AND arcgyLeft(pl) < m THEN m = -INT(-arcgyLeft(pl))
+            arcgyLeft(pl) = arcgyLeft(pl) - m
         END IF
-    NEXT
-    arcMixOne! = o
+        FOR v = first + 1 TO first + 24
+            tune = (v > first + 8 AND v <= first + 16)
+            ' the voices of the tune are held while it pauses
+            IF arcgmOn(v) <> 0 AND (tune = 0 OR arcgyPaused(pl) = 0) THEN
+                loud = 1
+                IF tune THEN loud = arcgyLoud(pl)
+                panned = (arcgPanned <> 0 AND v > 16 AND v <= 24)
+                arcVoiceRun v, at, m, loud, panned
+            END IF
+        NEXT
+        at = at + m
+    LOOP
+END SUB
+
+' The next sample of a player alone; the tests follow a tune with it.
+FUNCTION arcMixOne! (pl AS LONG)
+    arcMixRun pl, 1
+    arcMixOne! = arcgRun(0)
 END FUNCTION
 
 ' Works out what player 1 plays, sample by sample, a few frames ahead. Without a
@@ -3187,11 +4682,15 @@ SUB arcFeedSynth
     IF arcgSynthBusy = 0 THEN EXIT SUB
     IF arcgPipe > 0 THEN n = CLNG((.07 - _SNDRAWLEN(arcgPipe)) * arcgyRate(1)) ELSE n = CLNG(arcgyRate(1) / 60)
     IF n > 8000 THEN n = 8000
-    FOR i = 1 TO n
-        o = arcMixOne!(1) * arcgVolume
+    IF n < 1 THEN EXIT SUB
+    arcMixRun 1, n
+    FOR i = 0 TO n - 1
+        o = arcgRun(i) * arcgVolume
         IF o > 1 THEN o = 1
         IF o < -1 THEN o = -1
-        IF arcgPipe > 0 THEN _SNDRAW o, o, arcgPipe
+        IF arcgPipe > 0 THEN
+            IF arcgPanned THEN _SNDRAW arcWithin!(o - arcgRunLeft(i) * arcgVolume, -1, 1), arcWithin!(o - arcgRunRight(i) * arcgVolume, -1, 1), arcgPipe ELSE _SNDRAW o, o, arcgPipe
+        END IF
     NEXT
     IF arcgyOn(1) = 0 THEN
         arcgSynthBusy = 0
@@ -3220,22 +4719,26 @@ SUB arcRender (file AS STRING, tune AS LONG)
                 NEXT
             END IF
             IF alive = 0 OR n >= 26460000 THEN EXIT DO
-            o = arcMixOne!(2)
+            k = 4096
+            IF 26460000 - n < k THEN k = 26460000 - n
+            arcMixRun 2, k
             ' the sample in which the last voice ends is not one of them
-            IF o = 0 AND arcgyOn(2) = 0 THEN
-                alive = 0
-                FOR v = 25 TO 48
-                    IF arcgmOn(v) THEN alive = -1: EXIT FOR
-                NEXT
-                IF alive = 0 THEN EXIT DO
-            END IF
-            IF o > 1 THEN o = 1
-            IF o < -1 THEN o = -1
-            k = k + 1: n = n + 1
-            chunk(k) = INT(o * 32767 + .5)
-            IF k = 4096 THEN PUT #f, , chunk(): k = 0
+            alive = arcgyOn(2)
+            FOR v = 25 TO 48
+                IF arcgmOn(v) THEN alive = -1: EXIT FOR
+            NEXT
+            IF alive = 0 THEN k = arcgRunEnd
+            FOR i = 0 TO k - 1
+                o = arcgRun(i)
+                IF o > 1 THEN o = 1
+                IF o < -1 THEN o = -1
+                chunk(i + 1) = INT(o * 32767 + .5)
+            NEXT
+            n = n + k
+            IF k < 4096 THEN EXIT DO
+            PUT #f, , chunk()
         LOOP
-        IF k > 0 THEN
+        IF k > 0 AND k < 4096 THEN
             REDIM rest(1 TO k) AS INTEGER
             FOR i = 1 TO k: rest(i) = chunk(i): NEXT
             PUT #f, , rest()
@@ -3688,8 +5191,8 @@ END FUNCTION
 ' there as it is: behind the = of the row there is only a number.
 FUNCTION arcIsRowOf% (row AS STRING, key AS STRING)
     DIM s AS STRING
-    s = arcSaveKey$(key) + "="
-    IF INSTR(key, "=") > 0 AND LEFT$(row, LEN(key) + 1) = key + "=" THEN s = key + "="
+    s = arcgMark + arcSaveKey$(key) + "="
+    IF arcgMark = "" AND INSTR(key, "=") > 0 AND LEFT$(row, LEN(key) + 1) = key + "=" THEN s = key + "="
     arcIsRowOf% = (LEFT$(row, LEN(s)) = s AND INSTR(LEN(s) + 1, row, "=") = 0)
 END FUNCTION
 
@@ -3709,13 +5212,13 @@ SUB arcLetterText (x AS LONG, y AS LONG, s AS STRING, ink AS _UNSIGNED LONG, siz
     DIM n AS LONG, i AS LONG, c AS LONG, d AS LONG, at AS LONG, sx AS LONG, sy AS LONG
     d = CLNG(8 * size)
     IF d < 1 OR y >= arcgH OR y + d <= 0 THEN EXIT SUB
-    n = arcSheet&(ink)
+    n = arcgSheet(arcSheet&(ink))
     at = x
     FOR i = 1 TO LEN(s)
         c = ASC(s, i)
         IF c > 32 AND at + d > 0 AND at < arcgW THEN
             sx = (c AND 15) * 8: sy = (c \ 16) * 8
-            _PUTIMAGE (at, y)-(at + d - 1, y + d - 1), arcgSheet(n), _DEST, (sx, sy)-(sx + 7, sy + 7)
+            _PUTIMAGE (at, y)-(at + d - 1, y + d - 1), n, , (sx, sy)-(sx + 7, sy + 7)
         END IF
         at = at + d
     NEXT
@@ -3874,11 +5377,7 @@ SUB arcOpenFont (file AS STRING, px AS LONG, font AS LONG, cell AS LONG)
     DIM f AS LONG, b AS STRING, i AS LONG, n AS LONG, p AS LONG, em AS LONG, at AS LONG, tag AS STRING, twin AS STRING, head AS LONG, hhea AS LONG, e AS LONG
     font = 0: cell = px
     IF file = "" THEN EXIT SUB
-    f = FREEFILE
-    OPEN file FOR BINARY ACCESS READ AS #f
-    b = SPACE$(LOF(f))
-    GET #f, 1, b
-    CLOSE #f
+    IF arcReadFile%(file, b) = 0 THEN EXIT SUB
     IF LEN(b) > 100 THEN
         IF LEFT$(b, 4) = CHR$(0) + CHR$(1) + CHR$(0) + CHR$(0) OR LEFT$(b, 4) = "true" THEN
             n = arcWord&(b, 5)
@@ -3901,6 +5400,7 @@ SUB arcOpenFont (file AS STRING, px AS LONG, font AS LONG, cell AS LONG)
         arcPutWord b, hhea + 6, 65536 - (em * 3) \ 4
         arcPutWord b, hhea + 8, 0
         twin = arcTempFile$(".ttf")
+        f = FREEFILE
         TRY
             OPEN twin FOR BINARY AS #f
             PUT #f, 1, b
@@ -4102,3 +5602,1331 @@ SUB arcDrawStrip (n AS LONG)
     arcgiImg(n) = _COPYIMAGE(img, 33)
     _FREEIMAGE img
 END SUB
+
+'--- time and scenes ---
+
+FUNCTION arcTimerAt& (name$)
+    DIM i AS LONG
+    FOR i = 1 TO arcgTimeN
+        IF arcgxName(i) = name$ THEN arcTimerAt& = i: EXIT FUNCTION
+    NEXT
+END FUNCTION
+
+FUNCTION arcTweenAt& (name$)
+    DIM i AS LONG
+    FOR i = 1 TO arcgTweenN
+        IF arcgzName(i) = name$ THEN arcTweenAt& = i: EXIT FUNCTION
+    NEXT
+END FUNCTION
+
+' The clock of the game, its timers and its scene, at the start of a frame.
+SUB arcTick
+    DIM i AS LONG
+    arcgTicked = (arcgPaused = 0)
+    IF arcgTicked THEN arcgClock = arcgClock + 1
+    FOR i = 1 TO arcgTimeN
+        arcgxHit(i) = 0
+        IF arcgTicked <> 0 AND arcgxDue(i) = arcgClock THEN
+            arcgxHit(i) = -1
+            IF arcgxEvery(i) > 0 THEN arcgxDue(i) = arcgClock + arcgxEvery(i)
+        END IF
+    NEXT
+    arcgSceneNew = 0
+    IF arcgCoverAt < arcgCoverLong THEN arcgCoverAt = arcgCoverAt + 1
+    IF arcgSceneWait <> 0 AND arcgCoverAt >= arcgCoverLong \ 2 THEN
+        arcgScene = arcgNextScene: arcgSceneWait = 0: arcgSceneNew = -1: arcgSceneSince = arcgFrame
+    END IF
+END SUB
+
+' Covers the window between two scenes: nothing at first, all of it in the middle.
+SUB arcDrawCover
+    DIM part AS SINGLE, half AS LONG, y AS LONG, dx AS LONG, r AS SINGLE, k AS LONG, x1 AS LONG, x2 AS LONG, cx AS SINGLE, cy AS SINGLE, d AS SINGLE
+    half = arcgCoverLong \ 2
+    IF arcgCoverAt <= half THEN part = arcgCoverAt / half ELSE part = (arcgCoverLong - arcgCoverAt) / (arcgCoverLong - half)
+    IF part <= 0 THEN EXIT SUB
+    x1 = arcgPutX: x2 = arcgPutX + arcgPutW - 1
+    SELECT CASE arcgCoverHow
+        CASE "wipe"
+            IF arcgCoverAt <= half THEN x2 = x1 + CLNG(arcgPutW * part) - 1 ELSE x1 = x2 - CLNG(arcgPutW * part) + 1
+            IF x2 >= x1 THEN LINE (x1, arcgPutY)-(x2, arcgPutY + arcgPutH - 1), &HFF000000~&, BF
+        CASE "circle"
+            cx = arcgPutX + arcgPutW / 2: cy = arcgPutY + arcgPutH / 2
+            r = _HYPOT(arcgPutW, arcgPutH) / 2 * (1 - part)
+            k = CLNG(arcScale!)
+            IF k < 1 THEN k = 1
+            FOR y = arcgPutY TO arcgPutY + arcgPutH - 1 STEP k
+                d = r * r - (y + k / 2 - cy) * (y + k / 2 - cy)
+                IF d <= 0 THEN
+                    LINE (x1, y)-(x2, y + k - 1), &HFF000000~&, BF
+                ELSE
+                    dx = CLNG(SQR(d))
+                    IF cx - dx > x1 THEN LINE (x1, y)-(cx - dx, y + k - 1), &HFF000000~&, BF
+                    IF cx + dx < x2 THEN LINE (cx + dx, y)-(x2, y + k - 1), &HFF000000~&, BF
+                END IF
+            NEXT
+        CASE ELSE
+            LINE (x1, arcgPutY)-(x2, arcgPutY + arcgPutH - 1), CLNG(255 * part) * 16777216~&, BF
+    END SELECT
+END SUB
+
+'--- sprites that touch ---
+
+' Whether PlayOnce has come to the end of its picture, and what is shown then.
+SUB arcOnceStep (s AS Sprite)
+    IF s.arcOnce <> 1 THEN EXIT SUB
+    IF arcgpName(s.arcPic) <> s.pic THEN s.arcOnce = 0: EXIT SUB
+    IF arcgpRate(s.arcPic) > 0 THEN
+        IF INT((arcgClock - s.arcSince) * arcgpRate(s.arcPic) / 60) < arcgpFrames(s.arcPic) THEN EXIT SUB
+    END IF
+    s.arcOver = arcgFrame
+    s.arcOnce = 2
+    IF s.arcThen <> "" THEN s.pic = s.arcThen: s.arcOnce = 0
+END SUB
+
+' The frame of picture p that a sprite shows, or showed ago frames before.
+FUNCTION arcFrameOf& (s AS Sprite, p AS LONG, ago AS LONG)
+    DIM f AS LONG
+    IF s.arcOnce THEN
+        f = INT((arcgClock - ago - s.arcSince) * arcgpRate(p) / 60) + 1
+        IF f > arcgpFrames(p) THEN f = arcgpFrames(p)
+        arcFrameOf& = f
+    ELSE
+        arcFrameOf& = arcFrameNow&(p, s.arcSince + ago, s.frame)
+    END IF
+END FUNCTION
+
+' Takes a sprite as shape k: a circle, or a box with its middle, half its size and the
+' way it is turned. After arcLook.
+SUB arcShape (s AS Sprite, k AS LONG)
+    DIM dx AS SINGLE, dy AS SINGLE, a AS SINGLE
+    arcBoxOf s
+    arcgaX(k) = (arcgX1 + arcgX2) / 2: arcgaY(k) = (arcgY1 + arcgY2) / 2
+    arcgaW(k) = (arcgX2 - arcgX1) / 2: arcgaH(k) = (arcgY2 - arcgY1) / 2
+    arcgaRound(k) = 0: arcgaCos(k) = 1: arcgaSin(k) = 0
+    IF s.isTilted <> 0 AND s.turn <> 0 THEN
+        a = s.turn * .01745329
+        arcgaCos(k) = COS(a): arcgaSin(k) = SIN(a)
+        dx = arcgaX(k) - s.x: dy = arcgaY(k) - s.y
+        arcgaX(k) = s.x + dx * arcgaCos(k) - dy * arcgaSin(k)
+        arcgaY(k) = s.y + dx * arcgaSin(k) + dy * arcgaCos(k)
+    END IF
+    IF s.isRound THEN
+        arcgaRound(k) = -1: arcgaCos(k) = 1: arcgaSin(k) = 0
+        arcgaW(k) = (arcgaW(k) + arcgaH(k)) / 2: arcgaH(k) = arcgaW(k)
+    END IF
+END SUB
+
+' Whether shapes 1 and 2 touch. arcgNx, arcgNy is the direction from 1 to 2 in which they
+' are parted soonest, and arcgDeep how far.
+FUNCTION arcMeet%
+    DIM dx AS SINGLE, dy AS SINGLE, d AS SINGLE, i AS LONG, b AS LONG, o AS LONG, lx AS SINGLE, ly AS SINGLE, px AS SINGLE, py AS SINGLE
+    DIM ax AS SINGLE, ay AS SINGLE, r AS SINGLE, over AS SINGLE, nx AS SINGLE, ny AS SINGLE
+    dx = arcgaX(2) - arcgaX(1): dy = arcgaY(2) - arcgaY(1)
+    IF arcgaRound(1) <> 0 AND arcgaRound(2) <> 0 THEN
+        d = SQR(CDBL(dx) * dx + CDBL(dy) * dy)
+        arcgDeep = arcgaW(1) + arcgaW(2) - d
+        IF arcgDeep <= 0 THEN EXIT FUNCTION
+        IF d > 0 THEN arcgNx = dx / d: arcgNy = dy / d ELSE arcgNx = 0: arcgNy = 1
+    ELSEIF arcgaRound(1) <> 0 OR arcgaRound(2) <> 0 THEN
+        IF arcgaRound(1) THEN o = 1: b = 2 ELSE o = 2: b = 1
+        ' the middle of the circle as the box sees it
+        dx = arcgaX(o) - arcgaX(b): dy = arcgaY(o) - arcgaY(b)
+        lx = dx * arcgaCos(b) + dy * arcgaSin(b): ly = dy * arcgaCos(b) - dx * arcgaSin(b)
+        px = lx: py = ly
+        IF lx > arcgaW(b) THEN px = arcgaW(b)
+        IF lx < -arcgaW(b) THEN px = -arcgaW(b)
+        IF ly > arcgaH(b) THEN py = arcgaH(b)
+        IF ly < -arcgaH(b) THEN py = -arcgaH(b)
+        IF px = lx AND py = ly THEN
+            IF arcgaW(b) - ABS(lx) < arcgaH(b) - ABS(ly) THEN
+                arcgDeep = arcgaW(b) - ABS(lx) + arcgaW(o): nx = 1: ny = 0
+                IF lx < 0 THEN nx = -1
+            ELSE
+                arcgDeep = arcgaH(b) - ABS(ly) + arcgaW(o): nx = 0: ny = 1
+                IF ly < 0 THEN ny = -1
+            END IF
+        ELSE
+            d = SQR(CDBL(lx - px) * (lx - px) + CDBL(ly - py) * (ly - py))
+            arcgDeep = arcgaW(o) - d
+            IF arcgDeep <= 0 THEN EXIT FUNCTION
+            nx = (lx - px) / d: ny = (ly - py) / d
+        END IF
+        arcgNx = nx * arcgaCos(b) - ny * arcgaSin(b): arcgNy = nx * arcgaSin(b) + ny * arcgaCos(b)
+        IF o = 1 THEN arcgNx = -arcgNx: arcgNy = -arcgNy
+    ELSE
+        ' two boxes: a line along a side of one of them parts them, or nothing does
+        arcgDeep = 1E+30
+        FOR i = 0 TO 3
+            b = 1 + i \ 2
+            IF i AND 1 THEN ax = -arcgaSin(b): ay = arcgaCos(b) ELSE ax = arcgaCos(b): ay = arcgaSin(b)
+            d = dx * ax + dy * ay
+            ' how far each one reaches from its middle in this direction
+            px = arcgaW(1) * ABS(ax * arcgaCos(1) + ay * arcgaSin(1)) + arcgaH(1) * ABS(ay * arcgaCos(1) - ax * arcgaSin(1))
+            py = arcgaW(2) * ABS(ax * arcgaCos(2) + ay * arcgaSin(2)) + arcgaH(2) * ABS(ay * arcgaCos(2) - ax * arcgaSin(2))
+            r = px + py
+            over = r - ABS(d)
+            IF over <= 0 THEN EXIT FUNCTION
+            IF over < arcgDeep - .001 THEN
+                arcgDeep = over: arcgNx = ax: arcgNy = ay
+                IF d < 0 THEN arcgNx = -ax: arcgNy = -ay
+            END IF
+        NEXT
+    END IF
+    arcMeet% = -1
+END FUNCTION
+
+' Where a line meets shape 1, as a part of it from 0 to 1; 2 when it does not.
+FUNCTION arcLineTo! (x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE)
+    DIM px AS SINGLE, py AS SINGLE, vx AS SINGLE, vy AS SINGLE, a AS SINGLE, b AS SINGLE, c AS SINGLE, t1 AS SINGLE, t2 AS SINGLE
+    arcLineTo! = 2
+    a = x1 - arcgaX(1): b = y1 - arcgaY(1)
+    px = a * arcgaCos(1) + b * arcgaSin(1): py = b * arcgaCos(1) - a * arcgaSin(1)
+    a = x2 - x1: b = y2 - y1
+    vx = a * arcgaCos(1) + b * arcgaSin(1): vy = b * arcgaCos(1) - a * arcgaSin(1)
+    IF arcgaRound(1) THEN
+        a = vx * vx + vy * vy: b = px * vx + py * vy: c = px * px + py * py - arcgaW(1) * arcgaW(1)
+        IF c <= 0 THEN arcLineTo! = 0: EXIT FUNCTION
+        IF a = 0 OR b * b - a * c < 0 THEN EXIT FUNCTION
+        a = (-b - SQR(b * b - a * c)) / a
+        IF a >= 0 AND a <= 1 THEN arcLineTo! = a
+        EXIT FUNCTION
+    END IF
+    t1 = 0: t2 = 1
+    IF vx = 0 THEN
+        IF ABS(px) >= arcgaW(1) THEN EXIT FUNCTION
+    ELSE
+        a = (-arcgaW(1) - px) / vx: b = (arcgaW(1) - px) / vx
+        IF a > b THEN SWAP a, b
+        IF a > t1 THEN t1 = a
+        IF b < t2 THEN t2 = b
+    END IF
+    IF vy = 0 THEN
+        IF ABS(py) >= arcgaH(1) THEN EXIT FUNCTION
+    ELSE
+        a = (-arcgaH(1) - py) / vy: b = (arcgaH(1) - py) / vy
+        IF a > b THEN SWAP a, b
+        IF a > t1 THEN t1 = a
+        IF b < t2 THEN t2 = b
+    END IF
+    IF t1 <= t2 THEN arcLineTo! = t1
+END FUNCTION
+
+'--- slopes, lines and ways on the map ---
+
+' Gives a letter its kind: solid, ledge, "slope up" (higher on the right), "slope down",
+' or "slope 0 50" with the height of the ground on the left and the right, 0 to 100.
+' Anything else is only seen.
+SUB arcSetKind (c AS LONG, kind AS STRING)
+    DIM s AS STRING, p AS LONG
+    s = LCASE$(LTRIM$(RTRIM$(kind)))
+    arcgTileKind(c) = 0
+    IF s = "solid" THEN arcgTileKind(c) = 1
+    IF s = "ledge" THEN arcgTileKind(c) = 2
+    IF LEFT$(s, 6) = "slope " THEN
+        arcgTileKind(c) = 3: arcgSlopes = -1
+        p = 7
+        IF MID$(s, 7) = "up" THEN
+            arcgSlopeL(c) = 0: arcgSlopeR(c) = 100
+        ELSEIF MID$(s, 7) = "down" THEN
+            arcgSlopeL(c) = 100: arcgSlopeR(c) = 0
+        ELSE
+            arcgSlopeL(c) = arcWithin!(arcNumber!(s, p, 0), 0, 100)
+            arcgSlopeR(c) = arcWithin!(arcNumber!(s, p, 100), 0, 100)
+        END IF
+    END IF
+END SUB
+
+' The ground of a slope at x in row r, or -1 when the tile there is none.
+FUNCTION arcSlopeAt! (x AS SINGLE, r AS LONG)
+    DIM k AS LONG, part AS SINGLE
+    STATIC c AS LONG
+    arcSlopeAt! = -1
+    c = INT(x / CDBL(arcgCell))
+    IF arcKindAt&(c, r) <> 3 THEN EXIT FUNCTION
+    k = arcgGround(r * arcgCols + c)
+    part = x / CDBL(arcgCell) - c
+    arcSlopeAt! = (r + 1) * arcgCell - (arcgSlopeL(k) + (arcgSlopeR(k) - arcgSlopeL(k)) * part) * CDBL(arcgCell) / 100
+END FUNCTION
+
+' As arcSlide with ledges, on a map with slopes: the middle of the foot stands on them.
+SUB arcSlideOver (s AS Sprite, dx AS SINGLE, dy AS SINGLE)
+    DIM n AS LONG, i AS LONG, c1 AS LONG, c2 AS LONG, r1 AS LONG, r2 AS LONG, k AS LONG, was AS LONG, onRow AS LONG, way AS LONG
+    DIM sx AS SINGLE, sy AS SINGLE, g AS SINGLE, h AS SINGLE, stopped AS LONG, stood AS LONG, cell AS DOUBLE
+    STATIC c AS LONG, r AS LONG, before AS LONG, foot AS SINGLE, middle AS SINGLE, near AS SINGLE
+    ' as DOUBLE, because a LONG divides much slower
+    cell = arcgCell
+    stood = (s.onGround <> 0 AND dy >= 0)
+    s.hitWall = 0: s.hitTop = 0: s.onGround = 0
+    n = INT(ABS(dx) / (cell / 4))
+    IF INT(ABS(dy) / (cell / 4)) > n THEN n = INT(ABS(dy) / (cell / 4))
+    n = n + 1
+    sx = dx / CDBL(n): sy = dy / CDBL(n)
+    FOR i = 1 TO n
+        IF sx <> 0 THEN
+            arcBoxOf s
+            foot = arcgY2
+            ' the row of the slope it stands on, before or after this step
+            middle = (arcgX1 + arcgX2) / 2: near = ABS(sx) + 1
+            onRow = arcSlopeRow&(middle, foot, near)
+            s.x = s.x + sx: arcgX1 = arcgX1 + sx: arcgX2 = arcgX2 + sx
+            middle = (arcgX1 + arcgX2) / 2
+            r = arcSlopeRow&(middle, foot, near)
+            was = onRow
+            IF onRow < 0 OR (r >= 0 AND r < onRow) THEN onRow = r
+            r1 = INT((arcgY1 + .01) / cell): r2 = INT((arcgY2 - .01) / cell)
+            IF onRow >= 0 AND r2 > onRow THEN r2 = onRow ' what is under a slope is no wall
+            way = SGN(sx)
+            IF way > 0 THEN c = INT((arcgX2 - .001) / cell): c1 = INT((arcgX2 - sx - .001) / cell) ELSE c = INT(arcgX1 / cell): c1 = INT((arcgX1 - sx) / cell)
+            before = c - way
+            FOR r = r1 TO r2
+                k = arcKindAt&(c, r)
+                IF k = 3 AND c <> c1 THEN
+                    ' the high side of a slope is a wall
+                    k = arcgGround(r * arcgCols + c)
+                    IF way > 0 THEN h = arcgSlopeL(k) ELSE h = arcgSlopeR(k)
+                    k = 3
+                    IF foot > (r + 1) * arcgCell - h * cell / 100 + 4 AND arcKindAt&(before, r) <> 3 THEN k = 1
+                END IF
+                IF k = 1 AND r = onRow AND arcKindAt&(before, r) = 3 THEN
+                    ' the tile a slope leads up to is no wall
+                    IF way > 0 THEN h = arcgSlopeR(arcgGround(r * arcgCols + before)) ELSE h = arcgSlopeL(arcgGround(r * arcgCols + before))
+                    IF h > 99 THEN k = 0
+                END IF
+                IF k = 1 THEN
+                    IF way > 0 THEN s.x = s.x - (arcgX2 - c * arcgCell): s.hitWall = 1 ELSE s.x = s.x + ((c + 1) * arcgCell - arcgX1): s.hitWall = -1
+                    sx = 0
+                    EXIT FOR
+                END IF
+            NEXT
+            ' what stood on the ground stays on it, up and down the slope and off its ends
+            IF stood THEN
+                arcBoxOf s
+                middle = (arcgX1 + arcgX2) / 2
+                near = ABS(dx / CDBL(n)) + 1
+                r = arcSlopeRow&(middle, arcgY2, near)
+                IF r >= 0 THEN
+                    s.y = s.y + arcSlopeAt!(middle, r) - arcgY2
+                    s.onGround = -1
+                ELSEIF was >= 0 THEN
+                    c = INT(middle / cell)
+                    r = arcgY2 / cell ' rounded, as CLNG does: the edge of a row that is nearest to the foot
+                    k = arcKindAt&(c, r)
+                    IF ABS(r * arcgCell - arcgY2) <= ABS(dx / CDBL(n)) + 1 AND (k = 1 OR k = 2) THEN s.y = s.y + r * arcgCell - arcgY2: s.onGround = -1
+                END IF
+            END IF
+        END IF
+        IF sy <> 0 THEN
+            arcBoxOf s
+            foot = arcgY2: middle = (arcgX1 + arcgX2) / 2
+            s.y = s.y + sy: arcgY1 = arcgY1 + sy: arcgY2 = arcgY2 + sy
+            c1 = INT((arcgX1 + .01) / cell): c2 = INT((arcgX2 - .01) / cell)
+            stopped = 0
+            IF sy > 0 THEN
+                onRow = -1
+                FOR r = INT((foot - .01) / cell) TO INT(arcgY2 / cell)
+                    g = arcSlopeAt!(middle, r)
+                    IF g >= 0 THEN
+                        onRow = r
+                        IF arcgY2 >= g AND foot <= g + cell / 2 THEN s.y = s.y + g - arcgY2: s.onGround = -1: sy = 0: stopped = -1
+                        EXIT FOR
+                    END IF
+                NEXT
+                r = INT((arcgY2 - .001) / cell)
+                ' beside a slope only what is under the middle holds it
+                IF onRow >= 0 THEN c1 = INT(middle / cell): c2 = c1
+            ELSE
+                r = INT(arcgY1 / cell)
+            END IF
+            IF stopped = 0 THEN
+                FOR c = c1 TO c2
+                    k = arcKindAt&(c, r)
+                    IF c >= 0 AND c < arcgCols THEN
+                        IF k = 1 THEN stopped = -1
+                        IF k = 2 AND sy > 0 AND foot <= r * arcgCell + .01 THEN stopped = -1
+                    END IF
+                NEXT
+                IF stopped THEN
+                    IF sy > 0 THEN s.y = s.y - (arcgY2 - r * arcgCell): s.onGround = -1 ELSE s.y = s.y + ((r + 1) * arcgCell - arcgY1): s.hitTop = -1
+                    sy = 0
+                END IF
+            END IF
+        END IF
+    NEXT
+END SUB
+
+' The row of the slope that is under a foot at x, no farther than near; -1 without one.
+FUNCTION arcSlopeRow& (x AS SINGLE, foot AS SINGLE, near AS SINGLE)
+    DIM g AS SINGLE
+    STATIC r AS LONG
+    arcSlopeRow& = -1
+    FOR r = INT((foot - near) / CDBL(arcgCell)) TO INT((foot + near) / CDBL(arcgCell))
+        g = arcSlopeAt!(x, r)
+        IF g >= 0 THEN IF ABS(g - foot) <= near THEN arcSlopeRow& = r: EXIT FUNCTION
+    NEXT
+END FUNCTION
+
+' Whether a solid tile is on a line, and where the line meets it.
+FUNCTION arcRay% (x1 AS SINGLE, y1 AS SINGLE, x2 AS SINGLE, y2 AS SINGLE)
+    DIM c AS LONG, r AS LONG, toC AS LONG, toR AS LONG, sc AS LONG, sr AS LONG, i AS LONG, n AS LONG
+    DIM tx AS DOUBLE, ty AS DOUBLE, ax AS DOUBLE, ay AS DOUBLE, t AS DOUBLE
+    arcgRayX = x2: arcgRayY = y2
+    IF arcgRows = 0 OR arcgCell = 0 THEN EXIT FUNCTION
+    IF ABS(x1) > 1E+07 OR ABS(y1) > 1E+07 OR ABS(x2) > 1E+07 OR ABS(y2) > 1E+07 THEN EXIT FUNCTION
+    IF arcgGroundAge <> arcgMapAge THEN arcMakeGround
+    c = INT(x1 / arcgCell): r = INT(y1 / arcgCell): toC = INT(x2 / arcgCell): toR = INT(y2 / arcgCell)
+    sc = SGN(x2 - x1): sr = SGN(y2 - y1)
+    tx = 2: ty = 2
+    IF sc THEN ax = arcgCell / ABS(x2 - x1): tx = ((c + (sc + 1) \ 2) * arcgCell - x1) / (x2 - x1)
+    IF sr THEN ay = arcgCell / ABS(y2 - y1): ty = ((r + (sr + 1) \ 2) * arcgCell - y1) / (y2 - y1)
+    n = ABS(toC - c) + ABS(toR - r)
+    FOR i = 0 TO n
+        IF c >= 0 AND r >= 0 AND c < arcgCols AND r < arcgRows THEN
+            IF arcgTileKind(arcgGround(r * arcgCols + c)) = 1 THEN
+                arcgRayX = x1 + (x2 - x1) * t: arcgRayY = y1 + (y2 - y1) * t
+                arcRay% = -1
+                EXIT FUNCTION
+            END IF
+        END IF
+        IF tx < ty THEN t = tx: tx = tx + ax: c = c + sc ELSE t = ty: ty = ty + ay: r = r + sr
+    NEXT
+END FUNCTION
+
+' A step of FindWay from tile c, r that also goes across where both sides are open. w is
+' where the numbers of steps start in arcgWay.
+SUB arcWayAcross (s AS Sprite, c AS LONG, r AS LONG, w AS LONG, speed AS SINGLE)
+    DIM best AS LONG, i AS LONG, j AS LONG, d AS LONG, toC AS LONG, toR AS LONG, k AS SINGLE
+    DIM ox AS SINGLE, oy AS SINGLE, along AS SINGLE, dx AS SINGLE, dy AS SINGLE
+    best = arcgWay(w + r * arcgCols + c)
+    FOR i = -1 TO 1 STEP 2
+        FOR j = -1 TO 1 STEP 2
+            IF arcStepsAt&(w, c + i, r + j) = best - 2 AND arcStepsAt&(w, c + i, r) = best - 1 AND arcStepsAt&(w, c, r + j) = best - 1 AND best > 1 THEN toC = i: toR = j
+        NEXT
+    NEXT
+    IF toC = 0 THEN
+        FOR i = 1 TO 4
+            j = (i = 1) - (i = 2): d = (i = 3) - (i = 4)
+            IF arcStepsAt&(w, c + j, r + d) = best - 1 THEN toC = j: toR = d: EXIT FOR
+        NEXT
+    END IF
+    ' first onto the line through the middles of the two tiles, then along it
+    ox = (c + .5) * arcgCell - s.x: oy = (r + .5) * arcgCell - s.y
+    k = SQR(toC * toC + toR * toR)
+    along = (ox * toC + oy * toR) / k
+    dx = ox - along * toC / k: dy = oy - along * toR / k
+    IF ABS(dx) + ABS(dy) < .02 THEN dx = ox + toC * arcgCell: dy = oy + toR * arcgCell
+    k = SQR(dx * dx + dy * dy)
+    IF k > speed THEN dx = dx * speed / k: dy = dy * speed / k
+    IF dx < 0 THEN s.flip = -1
+    IF dx > 0 THEN s.flip = 0
+    s.vx = dx: s.vy = dy
+    arcGo s, dx, dy, 0
+END SUB
+
+FUNCTION arcStepsAt& (w AS LONG, c AS LONG, r AS LONG)
+    arcStepsAt& = -9
+    IF c >= 0 AND r >= 0 AND c < arcgCols AND r < arcgRows THEN arcStepsAt& = arcgWay(w + r * arcgCols + c)
+END FUNCTION
+
+'--- layers of the map, and maps of Tiled ---
+
+FUNCTION arcLayerAt& (name$)
+    DIM i AS LONG
+    FOR i = 1 TO arcgLayN
+        IF arcgLayName(i) = name$ THEN arcLayerAt& = i: EXIT FUNCTION
+    NEXT
+END FUNCTION
+
+FUNCTION arcNewLayer& (name$, kind AS LONG)
+    DIM n AS LONG
+    IF arcgLayN = 24 THEN EXIT FUNCTION
+    arcgLayN = arcgLayN + 1: n = arcgLayN
+    arcgLayName(n) = name$: arcgLayKind(n) = kind: arcgLayBase(n) = 0: arcgLayW(n) = 0: arcgLayH(n) = 0
+    arcgLayX(n) = 0: arcgLayY(n) = 0: arcgLayParX(n) = 1: arcgLayParY(n) = 1: arcgLayFront(n) = 0: arcgLayHidden(n) = 0
+    arcgLayPart(n) = 1: arcgLayImg(n) = 0: arcgLayTileX(n) = 0: arcgLayTileY(n) = 0: arcgLayLetter(n) = 0
+    arcNewLayer& = n
+END FUNCTION
+
+' Takes all layers, tilesets and objects away.
+SUB arcDropLayers
+    DIM i AS LONG
+    FOR i = 1 TO arcgLayN
+        IF arcgLayImg(i) < -1 THEN _FREEIMAGE arcgLayImg(i): arcgLayImg(i) = 0
+    NEXT
+    arcgLayN = 0: arcgLayNow = 0
+    FOR i = 1 TO arcgSetN
+        IF arcgSetImg(i) < -1 THEN _FREEIMAGE arcgSetImg(i): arcgSetImg(i) = 0
+    NEXT
+    FOR i = 1 TO arcgOwnN
+        IF arcgOwnImg(i) < -1 THEN _FREEIMAGE arcgOwnImg(i)
+    NEXT
+    FOR i = 1 TO arcgCopyN
+        _FREEIMAGE arcgCopyImg(i)
+    NEXT
+    IF arcgSetN + arcgOwnN > 0 THEN arcgCell = arcgCellWas: arcgCellSet = arcgCellWasSet
+    arcgSetN = 0: arcgOwnN = 0: arcgFilmN = 0: arcgCopyN = 0: arcgCellN = 0: arcgLastTile = 0: arcgMapFile = 0
+    REDIM arcgCells(0) AS _UNSIGNED LONG, arcgOwnAt(0) AS LONG, arcgLayRow(1 TO 24, 0) AS STRING
+END SUB
+
+' How many places beyond its own the largest tile of the letters reaches: 0 for most games.
+SUB arcLargestTile (w AS LONG, h AS LONG)
+    DIM i AS LONG, p AS LONG, most AS LONG, high AS LONG
+    FOR i = 0 TO 255
+        p = arcgTilePic(i)
+        IF p THEN
+            IF arcgpW(p) > most THEN most = arcgpW(p)
+            IF arcgpH(p) > high THEN high = arcgpH(p)
+        END IF
+    NEXT
+    w = most \ arcgCell: h = high \ arcgCell
+END SUB
+
+' Draws the part of a layer that the camera sees.
+SUB arcDrawLayer (n AS LONG)
+    DIM x0 AS LONG, y0 AS LONG, r AS LONG, c AS LONG, r1 AS LONG, r2 AS LONG, c1 AS LONG, c2 AS LONG, p AS LONG, w AS LONG, h AS LONG, i AS LONG
+    DIM g AS _UNSIGNED LONG
+    x0 = INT(.5 + arcgLayX(n) - arcgCamX * arcgLayParX(n)): y0 = INT(.5 + arcgLayY(n) - arcgCamY * arcgLayParY(n))
+    IF arcgLayKind(n) = 2 THEN
+        IF arcgLayImg(n) >= -1 THEN EXIT SUB
+        w = _WIDTH(arcgLayImg(n)): h = _HEIGHT(arcgLayImg(n))
+        IF arcgLayTileX(n) THEN x0 = x0 - w * -INT(-x0 / w)
+        IF arcgLayTileY(n) THEN y0 = y0 - h * -INT(-y0 / h)
+        r = y0
+        DO
+            c = x0
+            DO
+                IF c < arcgW AND r < arcgH AND c + w > 0 AND r + h > 0 THEN _PUTIMAGE (c, r), arcgLayImg(n), _DEST
+                c = c + w
+            LOOP WHILE arcgLayTileX(n) <> 0 AND c < arcgW
+            r = r + h
+        LOOP WHILE arcgLayTileY(n) <> 0 AND r < arcgH
+        EXIT SUB
+    END IF
+    IF arcgCell = 0 THEN EXIT SUB
+    ' larger tiles reach into the window from beside and below it
+    w = 0: h = 0
+    IF arcgLayKind(n) = 3 THEN
+        arcLargestTile w, h
+    ELSE
+        FOR i = 1 TO arcgSetN
+            IF arcgSetW(i) + ABS(arcgSetX(i)) > w THEN w = arcgSetW(i) + ABS(arcgSetX(i))
+            IF arcgSetH(i) + ABS(arcgSetY(i)) > h THEN h = arcgSetH(i) + ABS(arcgSetY(i))
+        NEXT
+        w = w \ arcgCell: h = h \ arcgCell
+    END IF
+    c1 = arcWithin!(INT(-x0 / arcgCell) - w, 0, arcgLayW(n)): c2 = arcWithin!(INT((arcgW - x0) / arcgCell) + w, -1, arcgLayW(n) - 1)
+    r1 = arcWithin!(INT(-y0 / arcgCell) - h, 0, arcgLayH(n)): r2 = arcWithin!(INT((arcgH - y0) / arcgCell) + h, -1, arcgLayH(n) - 1)
+    FOR r = r1 TO r2
+        IF arcgLayKind(n) = 1 THEN
+            FOR c = c1 TO c2
+                g = arcgCells(arcgLayBase(n) + r * arcgLayW(n) + c)
+                IF g THEN arcDrawTile g, x0 + c * arcgCell, y0 + (r + 1) * arcgCell, arcgLayPart(n)
+            NEXT
+        ELSE
+            IF c2 >= LEN(arcgLayRow(n, r)) THEN i = LEN(arcgLayRow(n, r)) - 1 ELSE i = c2
+            FOR c = c1 TO i
+                p = arcgTilePic(ASC(arcgLayRow(n, r), c + 1))
+                IF p THEN arcPaint p, arcFrameNow&(p, 0, 0), x0 + c * arcgCell + (arcgCell - arcgpW(p)) \ 2, y0 + (r + 1) * arcgCell - arcgpH(p), arcgpW(p), arcgpH(p), 0
+            NEXT
+        END IF
+    NEXT
+END SUB
+
+' Draws a tile of Tiled with its lower left corner at x, y of the window. The upper
+' four bits of its number say how it is turned.
+SUB arcDrawTile (tile AS _UNSIGNED LONG, x AS LONG, y AS LONG, part AS SINGLE)
+    DIM id AS LONG, s AS LONG, k AS LONG, w AS LONG, h AS LONG, sx AS LONG, sy AS LONG, img AS LONG, px AS LONG, py AS LONG, i AS LONG, t AS LONG
+    id = tile AND &HFFFFFFF
+    IF id < 1 OR id > arcgLastTile THEN EXIT SUB
+    k = arcgOwnAt(id)
+    IF k > 0 THEN
+        IF arcgOwnFilms(k) > 0 THEN
+            ' an animation: the times of its frames are thousandths of a second
+            i = arcgOwnFilm(k) + arcgOwnFilms(k) - 1
+            t = INT(arcgClock * 1000# / 60) MOD arcgFilmTill(i)
+            i = arcgOwnFilm(k)
+            DO WHILE t >= arcgFilmTill(i): i = i + 1: LOOP
+            id = arcgFilmTile(i)
+            k = arcgOwnAt(id)
+        END IF
+    END IF
+    s = arcSetOf&(id)
+    IF s = 0 THEN EXIT SUB
+    ' turned or pale tiles are copies of their own
+    IF part < 1 OR (tile AND &H20000000) <> 0 THEN
+        i = arcTileCopy&(id, s, k, part, (tile AND &H20000000) <> 0)
+        IF i = 0 THEN EXIT SUB
+        img = arcgCopyImg(i): sx = 0: sy = 0: w = _WIDTH(img): h = _HEIGHT(img)
+    ELSE
+        arcTilePlace id, s, k, img, sx, sy, w, h
+    END IF
+    IF img >= -1 THEN EXIT SUB
+    px = x + arcgSetX(s): py = y - h + arcgSetY(s)
+    IF px >= arcgW OR py >= arcgH OR px + w <= 0 OR py + h <= 0 THEN EXIT SUB
+    ' the places of the left and the right side change when it is mirrored, and so do
+    ' those of the head and the foot
+    IF tile AND &H80000000~& THEN
+        IF tile AND &H40000000 THEN
+            _PUTIMAGE (px + w - 1, py + h - 1)-(px, py), img, _DEST, (sx, sy)-(sx + w - 1, sy + h - 1)
+        ELSE
+            _PUTIMAGE (px + w - 1, py)-(px, py + h - 1), img, _DEST, (sx, sy)-(sx + w - 1, sy + h - 1)
+        END IF
+    ELSEIF tile AND &H40000000 THEN
+        _PUTIMAGE (px, py + h - 1)-(px + w - 1, py), img, _DEST, (sx, sy)-(sx + w - 1, sy + h - 1)
+    ELSE
+        _PUTIMAGE (px, py), img, _DEST, (sx, sy)-(sx + w - 1, sy + h - 1)
+    END IF
+END SUB
+
+' The tileset that a tile is of: the last one that starts at or before it.
+FUNCTION arcSetOf& (id AS LONG)
+    DIM i AS LONG
+    FOR i = arcgSetN TO 1 STEP -1
+        IF id >= arcgSetFirst(i) THEN
+            IF id < arcgSetFirst(i) + arcgSetCount(i) THEN arcSetOf& = i
+            EXIT FUNCTION
+        END IF
+    NEXT
+END FUNCTION
+
+' Where a tile is: its image, and the corner and size in it. img is 0 when it has none.
+SUB arcTilePlace (id AS LONG, s AS LONG, k AS LONG, img AS LONG, sx AS LONG, sy AS LONG, w AS LONG, h AS LONG)
+    DIM n AS LONG
+    IF k > 0 THEN
+        IF arcgOwnImg(k) < -1 THEN img = arcgOwnImg(k): sx = arcgOwnX(k): sy = arcgOwnY(k): w = arcgOwnW(k): h = arcgOwnH(k): EXIT SUB
+    END IF
+    img = arcgSetImg(s): w = arcgSetW(s): h = arcgSetH(s)
+    n = id - arcgSetFirst(s)
+    sx = arcgSetEdge(s) + (n MOD arcgSetCols(s)) * (w + arcgSetGap(s))
+    sy = arcgSetEdge(s) + (n \ arcgSetCols(s)) * (h + arcgSetGap(s))
+    IF img < -1 THEN IF sx + w > _WIDTH(img) OR sy + h > _HEIGHT(img) THEN img = 0
+END SUB
+
+' A copy of a tile that is pale, or whose rows are its columns. The first 600 are kept.
+FUNCTION arcTileCopy& (id AS LONG, s AS LONG, k AS LONG, part AS SINGLE, across AS LONG)
+    DIM key AS STRING, i AS LONG, img AS LONG, sx AS LONG, sy AS LONG, w AS LONG, h AS LONG, x AS LONG, y AS LONG, soft AS LONG, was AS LONG, from AS LONG
+    DIM c AS _UNSIGNED LONG
+    key = MKL$(id) + MKS$(part) + MKI$(across)
+    FOR i = 1 TO arcgCopyN
+        IF arcgCopyKey(i) = key THEN arcTileCopy& = i: EXIT FUNCTION
+    NEXT
+    arcTilePlace id, s, k, img, sx, sy, w, h
+    IF img >= -1 OR arcgCopyN = 600 THEN EXIT FUNCTION
+    IF across THEN soft = _NEWIMAGE(h, w, 32) ELSE soft = _NEWIMAGE(w, h, 32)
+    was = _DEST: from = _SOURCE
+    _DEST soft: _SOURCE img
+    _DONTBLEND soft
+    FOR y = 0 TO h - 1
+        FOR x = 0 TO w - 1
+            c = POINT(sx + x, sy + y)
+            c = (c AND &HFFFFFF~&) OR CLNG(_ALPHA32(c) * part) * 16777216~&
+            IF _ALPHA32(c) THEN IF across THEN PSET (y, x), c ELSE PSET (x, y), c
+        NEXT
+    NEXT
+    _BLEND soft
+    _DEST was: _SOURCE from
+    arcgCopyN = arcgCopyN + 1
+    arcgCopyKey(arcgCopyN) = key: arcgCopyImg(arcgCopyN) = soft
+    arcTileCopy& = arcgCopyN
+END FUNCTION
+
+' The entry of a tile that has something of its own; 0 without one.
+FUNCTION arcOwnOf& (id AS LONG)
+    IF id > 0 AND id <= arcgLastTile THEN arcOwnOf& = arcgOwnAt(id)
+END FUNCTION
+
+' The letter of a tile of layer n, as its code; 0 when it has none.
+FUNCTION arcLetterOf& (tile AS _UNSIGNED LONG, n AS LONG)
+    DIM k AS LONG
+    k = arcOwnOf&(tile AND &HFFFFFFF)
+    IF k THEN arcLetterOf& = arcgOwnLetter(k)
+    IF k = 0 THEN
+        arcLetterOf& = arcgLayLetter(n)
+    ELSEIF arcgOwnLetter(k) = 0 THEN
+        arcLetterOf& = arcgLayLetter(n)
+    END IF
+END FUNCTION
+
+' Takes the tile that gave the map its letter at c, r out of its layer.
+SUB arcTakeCell (c AS LONG, r AS LONG)
+    DIM n AS LONG, at AS LONG
+    FOR n = arcgLayN TO 1 STEP -1
+        IF arcgLayKind(n) = 1 THEN
+            at = arcgLayBase(n) + r * arcgLayW(n) + c
+            IF arcgCells(at) THEN IF arcLetterOf&(arcgCells(at), n) THEN arcgCells(at) = 0: EXIT SUB
+        END IF
+    NEXT
+END SUB
+
+' Draws the map in small on an image that is kept until the map changes.
+SUB arcMakeMini (w AS LONG, h AS LONG, back AS _UNSIGNED LONG)
+    DIM x AS LONG, y AS LONG, c AS LONG, r AS LONG, n AS LONG, k AS LONG, was AS LONG, ink AS _UNSIGNED LONG, g AS _UNSIGNED LONG, inks(0 TO 255) AS _UNSIGNED LONG
+    REDIM tiles(arcgLastTile) AS _UNSIGNED LONG
+    IF arcgMiniImg < -1 THEN _FREEIMAGE arcgMiniImg
+    arcgMiniImg = _NEWIMAGE(w, h, 32)
+    was = _DEST
+    FOR k = 0 TO 255
+        n = arcgTilePic(k)
+        IF n THEN inks(k) = arcMeanInk~&(arcgpImg(n), 0, 0, arcgpW(n), arcgpH(n)) ELSE IF arcgTileKind(k) = 1 AND arcgSetN = 0 THEN inks(k) = &HFFA0A0A0~&
+    NEXT
+    _DEST arcgMiniImg
+    LINE (0, 0)-(w - 1, h - 1), back, BF
+    FOR y = 0 TO h - 1
+        r = INT((y + .5) * arcgRows / h)
+        FOR x = 0 TO w - 1
+            c = INT((x + .5) * arcgCols / w)
+            ink = 0
+            FOR n = 1 TO arcgLayN
+                IF arcgLayKind(n) = 1 AND arcgLayHidden(n) = 0 AND arcgLayParX(n) = 1 AND arcgLayParY(n) = 1 THEN
+                    g = arcgCells(arcgLayBase(n) + r * arcgLayW(n) + c) AND &HFFFFFFF
+                    IF g > 0 AND g <= arcgLastTile THEN
+                        IF tiles(g) = 0 THEN tiles(g) = arcTileInk~&(CLNG(g))
+                        IF _ALPHA32(tiles(g)) THEN ink = tiles(g)
+                    END IF
+                END IF
+            NEXT
+            IF c < LEN(arcgMap(r)) THEN IF inks(ASC(arcgMap(r), c + 1)) THEN ink = inks(ASC(arcgMap(r), c + 1))
+            IF ink THEN PSET (x, y), ink
+        NEXT
+    NEXT
+    _DEST was
+END SUB
+
+FUNCTION arcTileInk~& (id AS LONG)
+    DIM s AS LONG, img AS LONG, sx AS LONG, sy AS LONG, w AS LONG, h AS LONG
+    arcTileInk~& = 1 ' clear, and known
+    s = arcSetOf&(id)
+    IF s = 0 THEN EXIT FUNCTION
+    arcTilePlace id, s, arcgOwnAt(id), img, sx, sy, w, h
+    IF img < -1 THEN arcTileInk~& = arcMeanInk~&(img, sx, sy, w, h)
+END FUNCTION
+
+' The colour of a part of an image seen from far away; 1 when most of it is clear.
+FUNCTION arcMeanInk~& (img AS LONG, sx AS LONG, sy AS LONG, w AS LONG, h AS LONG)
+    DIM x AS LONG, y AS LONG, n AS LONG, r AS LONG, g AS LONG, b AS LONG, c AS _UNSIGNED LONG, was AS LONG, all AS LONG
+    was = _SOURCE
+    _SOURCE img
+    FOR y = sy TO sy + h - 1 STEP 1 + h \ 16
+        FOR x = sx TO sx + w - 1 STEP 1 + w \ 16
+            c = POINT(x, y): all = all + 1
+            IF _ALPHA32(c) > 127 THEN n = n + 1: r = r + _RED32(c): g = g + _GREEN32(c): b = b + _BLUE32(c)
+        NEXT
+    NEXT
+    _SOURCE was
+    arcMeanInk~& = 1
+    IF n * 4 >= all THEN arcMeanInk~& = _RGB32(r \ n, g \ n, b \ n)
+END FUNCTION
+
+'--- JSON and XML ---
+
+FUNCTION arcUtf8$ (c AS LONG)
+    IF c < 128 THEN
+        arcUtf8$ = CHR$(c)
+    ELSEIF c < 2048 THEN
+        arcUtf8$ = CHR$(192 + c \ 64) + CHR$(128 + (c AND 63))
+    ELSEIF c < 65536 THEN
+        arcUtf8$ = CHR$(224 + c \ 4096) + CHR$(128 + ((c \ 64) AND 63)) + CHR$(128 + (c AND 63))
+    ELSEIF c < 1114112 THEN
+        arcUtf8$ = CHR$(240 + c \ 262144) + CHR$(128 + ((c \ 4096) AND 63)) + CHR$(128 + ((c \ 64) AND 63)) + CHR$(128 + (c AND 63))
+    END IF
+END FUNCTION
+
+'--- sparks, the box of a dialogue and the picture of the screen ---
+
+' Moves and draws the sparks of SparkKind.
+SUB arcDrawSparks
+    DIM i AS LONG, k AS LONG, part AS SINGLE, size AS SINGLE, x AS LONG, y AS LONG, w AS LONG, h AS LONG, n AS LONG, p AS LONG, ink AS _UNSIGNED LONG
+    i = 1
+    DO WHILE i <= arcgSparkN
+        k = arcgjKind(i)
+        IF arcgPaused = 0 THEN
+            arcgjX(i) = arcgjX(i) + arcgjVx(i): arcgjY(i) = arcgjY(i) + arcgjVy(i)
+            arcgjVx(i) = arcgjVx(i) * (1 - arcghDrag(k)): arcgjVy(i) = arcgjVy(i) * (1 - arcghDrag(k)) + arcghPull(k)
+            arcgjAge(i) = arcgjAge(i) + 1
+        END IF
+        IF arcgjAge(i) >= arcgjLong(i) THEN
+            n = arcgSparkN
+            arcgjKind(i) = arcgjKind(n): arcgjX(i) = arcgjX(n): arcgjY(i) = arcgjY(n): arcgjVx(i) = arcgjVx(n)
+            arcgjVy(i) = arcgjVy(n): arcgjAge(i) = arcgjAge(n): arcgjLong(i) = arcgjLong(n)
+            arcgSparkN = n - 1
+        ELSE
+            part = arcgjAge(i) / arcgjLong(i)
+            size = arcghSizeA(k) + (arcghSizeB(k) - arcghSizeA(k)) * part
+            p = 0
+            IF arcghPic(k) <> "" THEN p = arcPicture&(arcghPic(k)): IF p = 0 THEN arcWarn "picture", arcghPic(k)
+            IF p THEN
+                n = INT(part * arcgpFrames(p)) + 1
+                w = arcgpW(p): h = arcgpH(p)
+                x = INT(arcgjX(i) - arcgCamX - w / 2# + .5): y = INT(arcgjY(i) - arcgCamY - h / 2# + .5)
+                IF x < arcgW AND y < arcgH AND x + w > 0 AND y + h > 0 THEN
+                    n = (n - 1) * w
+                    _PUTIMAGE (x, y), arcgpFast(p), , (n, 0)-(n + w - 1, h - 1)
+                END IF
+            ELSE
+                ink = arcghInk(k, INT(part * arcghInkN(k)) + 1)
+                IF arcghFade(k) THEN ink = (ink AND &HFFFFFF~&) OR CLNG(_ALPHA32(ink) * (1 - part)) * 16777216~&
+                w = CLNG(size)
+                IF w < 1 THEN w = 1
+                x = INT(arcgjX(i) - arcgCamX - w / 2# + .5): y = INT(arcgjY(i) - arcgCamY - w / 2# + .5)
+                IF x + w > -100 AND y + w > -100 AND x < arcgW + 100 AND y < arcgH + 100 THEN
+                    IF arcghTail(k) > 0 THEN LINE (x + w \ 2, y + w \ 2)-(INT(arcgjX(i) - arcgjVx(i) * arcghTail(k) - arcgCamX + .5), INT(arcgjY(i) - arcgjVy(i) * arcghTail(k) - arcgCamY + .5)), ink
+                    LINE (x, y)-(x + w - 1, y + w - 1), ink, BF
+                END IF
+            END IF
+            i = i + 1
+        END IF
+    LOOP
+END SUB
+
+SUB arcHeart (called$, ink AS _UNSIGNED LONG, shine AS _UNSIGNED LONG)
+    DIM img AS LONG, was AS LONG, x AS LONG, y AS LONG
+    img = _NEWIMAGE(7, 6, 32)
+    was = _DEST
+    _DEST img
+    FOR y = 0 TO 5: FOR x = 0 TO 6
+        SELECT CASE MID$(".##.##." + "#o#####" + "#######" + ".#####." + "..###.." + "...#...", y * 7 + x + 1, 1)
+            CASE "#": PSET (x, y), ink
+            CASE "o": PSET (x, y), shine
+        END SELECT
+    NEXT: NEXT
+    _DEST was
+    PictureImage called$, img
+    _FREEIMAGE img
+END SUB
+
+' Whether Enter, Space or the A or Start button went down: they take a line of a menu
+' and go on in a dialogue.
+FUNCTION arcTakes%
+    arcTakes% = (arcKey%("enter", -1) OR arcKey%("space", -1) OR arcKey%("pad a", -1) OR arcKey%("pad start", -1))
+END FUNCTION
+
+' The keys for the box of GameSay, at the start of a frame.
+SUB arcSayKeys
+    IF arcgSayN = 0 THEN EXIT SUB
+    IF arcTakes% = 0 AND arcgMouseHit(1) = 0 THEN EXIT SUB
+    IF arcgSayFull = 0 THEN
+        arcgSayAge = 100000000
+    ELSEIF arcgSayAt < arcgSayPages THEN
+        arcgSayAt = arcgSayAt + 1: arcgSayAge = 0: arcgSayFull = 0
+    ELSE
+        ' it goes at the end of this frame, so that the key is not one of the game too
+        arcgSayDone = -1
+    END IF
+END SUB
+
+SUB arcDrawSay
+    DIM i AS LONG, x AS SINGLE, y AS SINGLE, w AS SINGLE, h AS SINGLE, high AS SINGLE, rows AS LONG, p AS LONG, k AS SINGLE, pw AS LONG, ph AS LONG
+    DIM s AS STRING, n AS LONG, shown AS LONG, q AS LONG, at AS LONG, wide AS SINGLE, row AS STRING, before AS LONG
+    IF arcgSayDone THEN
+        arcgSayDone = 0
+        IF arcgSayN > 0 THEN arcgSayN = arcgSayN - 1
+        FOR i = 1 TO arcgSayN
+            arcgSayText(i) = arcgSayText(i + 1): arcgSayWho(i) = arcgSayWho(i + 1): arcgSayPic(i) = arcgSayPic(i + 1)
+        NEXT
+        arcgSayAt = 1: arcgSayAge = 0: arcgSayFull = 0
+    END IF
+    IF arcgSayN = 0 THEN EXIT SUB
+    high = arcLineHigh!(arcgSayText(1) + arcgSayWho(1), 1)
+    rows = 3
+    IF arcgH < 120 THEN rows = 2
+    h = rows * high + 8
+    IF arcgSayWho(1) <> "" THEN h = h + high
+    x = 3: w = arcgW - 6: y = arcgH - h - 3
+    IF arcgSayTop THEN y = 3
+    ' texts in a font lie over the picture: those under the box go
+    arcHideWords y, y + h
+    LINE (x, y)-(x + w - 1, y + h - 1), arcgSayBack, BF
+    LINE (x, y)-(x + w - 1, y + h - 1), arcgSayInk, B
+    x = x + 6: w = w - 12: y = y + 5
+    p = 0
+    IF arcgSayPic(1) <> "" THEN p = arcPicture&(arcgSayPic(1))
+    IF p > 0 THEN
+        k = 1
+        IF arcgpH(p) > h - 8 THEN k = (h - 8) / arcgpH(p)
+        IF arcgpW(p) * k > w / 3 THEN k = w / 3 / arcgpW(p)
+        pw = CLNG(arcgpW(p) * k): ph = CLNG(arcgpH(p) * k)
+        arcPaint p, arcFrameNow&(p, 0, 0), CLNG(x - 2), CLNG(y - 5 + (h - ph) / 2), pw, ph, 0
+        x = x + pw + 4: w = w - pw - 4
+    END IF
+    IF arcgSayWho(1) <> "" THEN GameText x, y, arcgSayWho(1), &HFFFED64A~&: y = y + high
+    s = arcWrap$(arcgSayText(1), w, 1) + CHR$(10)
+    n = 0
+    FOR i = 1 TO LEN(s)
+        IF ASC(s, i) = 10 THEN n = n + 1
+    NEXT
+    arcgSayPages = (n + rows - 1) \ rows
+    IF arcgSayAt > arcgSayPages THEN arcgSayAt = arcgSayPages
+    p = 1
+    FOR i = 1 TO (arcgSayAt - 1) * rows: p = INSTR(p, s, CHR$(10)) + 1: NEXT
+    ' how many letters are to be seen
+    IF arcgSaySpeed <= 0 OR arcgSayAge >= 100000000 THEN
+        shown = 100000000: before = shown
+    ELSE
+        before = INT(arcgSayAge * arcgSaySpeed / 60)
+        arcgSayAge = arcgSayAge + 1
+        shown = INT(arcgSayAge * arcgSaySpeed / 60)
+    END IF
+    arcgSayFull = -1
+    at = 0
+    FOR i = 1 TO rows
+        IF p > LEN(s) THEN EXIT FOR
+        q = INSTR(p, s, CHR$(10))
+        row = MID$(s, p, q - p)
+        p = q + 1
+        arcSteps row, 1
+        IF at + arcgStepN <= shown THEN
+            GameText x, y, row, arcgSayInk
+        ELSE
+            arcgSayFull = 0
+            IF shown > at THEN
+                wide = arcgStepX(shown - at)
+                IF arcIsPlain%(row) THEN
+                    GameText x, y, LEFT$(row, arcgStepAt(shown - at)), arcgSayInk
+                ELSE
+                    GameText x, y, row, arcgSayInk
+                    arcgwPart(arcgWordN) = wide
+                END IF
+            END IF
+        END IF
+        at = at + arcgStepN
+        y = y + high
+    NEXT
+    IF arcgSaySound <> "" AND shown > before AND before < at AND shown MOD 2 = 0 THEN GameSound arcgSaySound, .5
+    ' a mark that it goes on
+    IF arcgSayFull <> 0 AND (arcgFrame AND 16) <> 0 THEN
+        FOR i = 0 TO 2
+            LINE (arcgW - 14 + i, y - 3 + i)-(arcgW - 10 - i, y - 3 + i), arcgSayInk, BF
+        NEXT
+    END IF
+END SUB
+
+' Takes the texts in a font off that would lie between y1 and y2 of the window.
+SUB arcHideWords (y1 AS SINGLE, y2 AS SINGLE)
+    DIM i AS LONG, n AS LONG
+    FOR i = 1 TO arcgWordN
+        IF arcgwY(i) >= y2 OR arcgwY(i) + 9 * arcgwSize(i) <= y1 THEN
+            n = n + 1
+            arcgwX(n) = arcgwX(i): arcgwY(n) = arcgwY(i): arcgwText(n) = arcgwText(i)
+            arcgwInk(n) = arcgwInk(i): arcgwSize(n) = arcgwSize(i): arcgwPart(n) = arcgwPart(i)
+        END IF
+    NEXT
+    arcgWordN = n
+END SUB
+
+' How far apart the lines of a text are.
+FUNCTION arcLineHigh! (text AS STRING, size AS SINGLE)
+    IF arcIsPlain%(text) THEN arcLineHigh! = 12 * size ELSE arcLineHigh! = 14 * size
+END FUNCTION
+
+' Parts a text into letters with the marks that belong to them: where each ends in bytes
+' and in pixels of the game, and whether a line may end after it (1 a space, 2 between two
+' words or syllables).
+SUB arcSteps (s AS STRING, size AS SINGLE)
+    DIM p AS LONG, c AS LONG, w AS SINGLE, img AS LONG, was AS LONG, font AS LONG, k AS SINGLE, before AS LONG, x AS SINGLE, after AS LONG, bytes AS LONG, marked AS LONG
+    arcgStepN = 0
+    IF s = "" THEN EXIT SUB
+    IF UBOUND(arcgStepAt) < LEN(s) THEN REDIM arcgStepAt(1 TO LEN(s)) AS LONG, arcgStepX(1 TO LEN(s)) AS SINGLE, arcgStepBreak(1 TO LEN(s)) AS LONG
+    IF arcIsPlain%(s) THEN
+        FOR p = 1 TO LEN(s)
+            arcgStepAt(p) = p: arcgStepX(p) = p * CLNG(8 * size): arcgStepBreak(p) = 0
+            IF ASC(s, p) = 32 THEN arcgStepBreak(p) = 1
+            IF ASC(s, p) = 45 THEN arcgStepBreak(p) = 2
+        NEXT
+        arcgStepN = LEN(s)
+        EXIT SUB
+    END IF
+    font = arcFontAt&(arcTextPx&(size)): k = arcScale!
+    marked = INSTR(s, CHR$(226) + CHR$(128) + CHR$(139)) ' then the words are known
+    img = _NEWIMAGE(1, 1, 32)
+    was = _DEST
+    _DEST img
+    p = 1
+    DO WHILE p <= LEN(s)
+        c = arcChar&(s, p): bytes = arcgCpLen
+        IF c > 65535 THEN c = &H25A1
+        IF c >= &HE00 AND c <= &HE7F AND arcgfThai(font) >= 32 THEN _FONT arcgfThai(font) ELSE _FONT arcgfMain(font)
+        IF c = &HE33 THEN w = arcAdvance&(img, &HE32) ELSE w = arcAdvance&(img, c)
+        x = x + w / k
+        IF arcgStepN > 0 AND (arcIsMark%(c) <> 0 OR c = &HE33) THEN
+            IF c = &H200B AND arcgStepBreak(arcgStepN) <> 1 THEN arcgStepBreak(arcgStepN) = 2
+        ELSE
+            IF arcgStepN > 0 THEN
+                after = 0
+                IF p + bytes <= LEN(s) THEN after = arcChar&(s, p + bytes)
+                IF arcgStepBreak(arcgStepN) = 0 AND (marked = 0 OR c < &HE00 OR c > &HE7F) THEN IF arcMayPart%(before, c, after) THEN arcgStepBreak(arcgStepN) = 2
+            END IF
+            arcgStepN = arcgStepN + 1
+            arcgStepBreak(arcgStepN) = 0
+            IF c = 32 THEN arcgStepBreak(arcgStepN) = 1
+        END IF
+        before = c
+        p = p + bytes
+        arcgStepAt(arcgStepN) = p - 1: arcgStepX(arcgStepN) = x
+    LOOP
+    _FONT 16
+    _DEST was
+    _FREEIMAGE img
+END SUB
+
+' Whether a line may end between two characters; after is the one behind them. Thai has no
+' spaces between words: this finds where a syllable is sure to start. GameWords of the
+' module arcadebox_thai finds the words.
+FUNCTION arcMayPart% (before AS LONG, c AS LONG, after AS LONG)
+    IF before = 45 THEN arcMayPart% = -1: EXIT FUNCTION
+    ' Chinese and Japanese may part anywhere, but not before a sign that ends something
+    IF c >= &H2E80 AND before >= &H2E80 THEN arcMayPart% = (c < &H3001 OR c > &H3002) AND c <> &HFF01 AND c <> &HFF0C AND c <> &HFF1F: EXIT FUNCTION
+    IF before < &HE01 OR before > &HE4F THEN EXIT FUNCTION
+    IF before >= &HE40 AND before <= &HE44 THEN EXIT FUNCTION ' a vowel that stands before its letter
+    IF c >= &HE40 AND c <= &HE44 THEN arcMayPart% = -1: EXIT FUNCTION
+    IF c < &HE01 OR c > &HE2E THEN EXIT FUNCTION
+    IF (c = &HE23 OR c = &HE25 OR c = &HE27) AND before <= &HE2E THEN EXIT FUNCTION ' the second letter of two
+    IF after = &HE30 OR after = &HE32 OR after = &HE33 OR after = &HE31 OR (after >= &HE34 AND after <= &HE39) OR after = &HE47 THEN arcMayPart% = -1
+END FUNCTION
+
+' A text with CHR$(10) where its lines end, none wider than w. The last 16 are kept.
+FUNCTION arcWrap$ (text AS STRING, w AS SINGLE, size AS SINGLE)
+    DIM key AS STRING, i AS LONG, p AS LONG, q AS LONG, all AS STRING, part AS STRING, from AS LONG, at AS LONG, x AS SINGLE, space AS LONG, good AS LONG, b AS LONG
+    key = text + CHR$(0) + STR$(w) + STR$(size) + STR$(arcScale!) + arcgFontAsked
+    FOR i = 1 TO 16
+        IF arcgWrapKey(i) = key THEN arcWrap$ = arcgWrapped(i): EXIT FUNCTION
+    NEXT
+    p = 1
+    DO
+        q = p
+        DO WHILE q <= LEN(text)
+            IF ASC(text, q) = 124 OR ASC(text, q) = 10 THEN EXIT DO
+            q = q + 1
+        LOOP
+        part = arcNoReturn$(MID$(text, p, q - p))
+        arcSteps part, size
+        from = 0: space = 0: good = 0: i = 1
+        DO WHILE i <= arcgStepN
+            x = 0
+            IF from > 0 THEN x = arcgStepX(from)
+            IF arcgStepX(i) - x > w AND i > from + 1 AND arcgStepBreak(i) <> 1 THEN
+                b = i - 1
+                IF good > from THEN b = good
+                IF space > from THEN IF good <= from OR arcgStepX(space) - x > w * .6 THEN b = space
+                at = 0
+                IF from > 0 THEN at = arcgStepAt(from)
+                all = all + RTRIM$(arcNoGaps$(MID$(part, at + 1, arcgStepAt(b) - at))) + CHR$(10)
+                from = b: i = b
+            ELSE
+                IF arcgStepBreak(i) = 1 THEN space = i
+                IF arcgStepBreak(i) = 2 THEN good = i
+            END IF
+            i = i + 1
+        LOOP
+        at = 0
+        IF from > 0 THEN at = arcgStepAt(from)
+        all = all + RTRIM$(arcNoGaps$(MID$(part, at + 1)))
+        IF q > LEN(text) THEN EXIT DO
+        all = all + CHR$(10)
+        p = q + 1
+    LOOP
+    arcgWrapN = arcgWrapN MOD 16 + 1
+    arcgWrapKey(arcgWrapN) = key: arcgWrapped(arcgWrapN) = all
+    arcWrap$ = all
+END FUNCTION
+
+' A text without zero width spaces.
+FUNCTION arcNoGaps$ (s AS STRING)
+    DIM p AS LONG, t AS STRING
+    t = s
+    DO
+        p = INSTR(t, CHR$(226) + CHR$(128) + CHR$(139))
+        IF p = 0 THEN EXIT DO
+        t = LEFT$(t, p - 1) + MID$(t, p + 3)
+    LOOP
+    arcNoGaps$ = t
+END FUNCTION
+
+' The box of a sprite, for GameDebug.
+SUB arcDebugBox (s AS Sprite)
+    DIM i AS LONG, x AS SINGLE, y AS SINGLE, px AS SINGLE, py AS SINGLE, a AS SINGLE, b AS SINGLE
+    arcgSeen = arcgSeen + 1
+    arcShape s, 1
+    IF arcgaRound(1) THEN
+        CIRCLE (arcgaX(1) - arcgCamX, arcgaY(1) - arcgCamY), arcgaW(1), &HFFFF40FF~&
+        EXIT SUB
+    END IF
+    FOR i = 0 TO 4
+        a = arcgaW(1): b = arcgaH(1)
+        IF (i AND 3) = 1 OR (i AND 3) = 2 THEN a = -a
+        IF (i AND 3) >= 2 THEN b = -b
+        x = arcgaX(1) + a * arcgaCos(1) - b * arcgaSin(1) - arcgCamX: y = arcgaY(1) + a * arcgaSin(1) + b * arcgaCos(1) - arcgCamY
+        IF i THEN LINE (px, py)-(x, y), &HFFFF40FF~&
+        px = x: py = y
+    NEXT
+END SUB
+
+SUB arcDrawDebug
+    DIM s AS STRING, t AS DOUBLE
+    t = TIMER(.001)
+    IF arcgRateAt = 0 OR t < arcgRateAt THEN arcgRateAt = t: arcgRateN = 0
+    arcgRateN = arcgRateN + 1
+    IF t - arcgRateAt >= 1 THEN arcgRate = CLNG((arcgRateN - 1) / (t - arcgRateAt)): arcgRateAt = t: arcgRateN = 1
+    s = _TOSTR$(arcgRate) + " fps " + _TOSTR$(arcgSeen) + " sprites " + _TOSTR$(arcgDotN + arcgSparkN) + " sparks"
+    LINE (0, arcgH - 10)-(LEN(s) * 8 + 1, arcgH - 1), &HC0000000~&, BF
+    arcLetterText 1, arcgH - 9, s, &HFFFF40FF~&, 1
+    arcgSeenWas = arcgSeen: arcgSeen = 0
+END SUB
+
+' Writes a part of an image to a PNG file: eight bits each of red, green and blue.
+SUB arcWritePng (file AS STRING, img AS LONG, x1 AS LONG, y1 AS LONG, w AS LONG, h AS LONG)
+    DIM x AS LONG, y AS LONG, p AS LONG, c AS _UNSIGNED LONG, was AS LONG, f AS LONG, e AS LONG, b AS STRING
+    ' bytes in an array: setting those of a long string one by one is slow
+    REDIM raw(h * (w * 3 + 1) - 1) AS _UNSIGNED _BYTE
+    was = _SOURCE
+    _SOURCE img
+    FOR y = 0 TO h - 1
+        p = p + 1 ' the byte before a row: it is stored as it is
+        FOR x = 0 TO w - 1
+            c = POINT(x1 + x, y1 + y)
+            raw(p) = _RED32(c): raw(p + 1) = _GREEN32(c): raw(p + 2) = _BLUE32(c)
+            p = p + 3
+        NEXT
+    NEXT
+    _SOURCE was
+    b = CHR$(137) + "PNG" + CHR$(13) + CHR$(10) + CHR$(26) + CHR$(10)
+    b = b + arcPngPart$("IHDR", arcBigEnd$(w) + arcBigEnd$(h) + CHR$(8) + CHR$(2) + STRING$(3, 0)) + arcPngPart$("IDAT", _DEFLATE$(arcBytes$(raw(), p))) + arcPngPart$("IEND", "")
+    e = 0
+    f = FREEFILE
+    TRY
+        OPEN file FOR OUTPUT AS #f: CLOSE #f
+        OPEN file FOR BINARY AS #f
+        PUT #f, 1, b
+        CLOSE #f
+    CATCH e
+        CLOSE #f
+    END TRY
+    IF e THEN IF arcgWarn THEN arcKeepWarning "cannot write the file " + CHR$(34) + file + CHR$(34)
+END SUB
+
+' The first n bytes of an array as a text.
+FUNCTION arcBytes$ (b() AS _UNSIGNED _BYTE, n AS LONG)
+    DIM m AS _MEM, s AS STRING
+    IF n < 1 THEN EXIT FUNCTION
+    s = SPACE$(n)
+    m = _MEM(b())
+    _MEMGET m, m.OFFSET, s
+    _MEMFREE m
+    arcBytes$ = s
+END FUNCTION
+
+FUNCTION arcBigEnd$ (v AS _UNSIGNED LONG)
+    arcBigEnd$ = CHR$(v \ 16777216) + CHR$((v \ 65536) AND 255) + CHR$((v \ 256) AND 255) + CHR$(v AND 255)
+END FUNCTION
+
+' A part of a PNG file: its length, its name and bytes, and their CRC-32.
+FUNCTION arcPngPart$ (called$, bytes AS STRING)
+    DIM i AS LONG, k AS LONG, c AS _UNSIGNED LONG, s AS STRING, t(0 TO 255) AS _UNSIGNED LONG
+    FOR i = 0 TO 255
+        c = i
+        FOR k = 1 TO 8
+            IF c AND 1 THEN c = (c \ 2) XOR &HEDB88320~& ELSE c = c \ 2
+        NEXT
+        t(i) = c
+    NEXT
+    s = called$ + bytes
+    c = &HFFFFFFFF~&
+    FOR i = 1 TO LEN(s)
+        c = t((c XOR ASC(s, i)) AND 255) XOR (c \ 256)
+    NEXT
+    arcPngPart$ = arcBigEnd$(LEN(bytes)) + s + arcBigEnd$(c XOR &HFFFFFFFF~&)
+END FUNCTION
+
+'--- music that goes, sounds with a place ---
+
+' A step of GameMusicFade, in every frame.
+SUB arcFadeMusic
+    DIM part AS SINGLE
+    arcgFadeAt = arcgFadeAt + 1
+    part = arcgFadeAt / arcgFadeLong
+    IF part > 1 THEN part = 1
+    IF arcgGoing > 0 THEN _SNDVOL arcgGoing, arcUnit!(arcgGoingLoud * arcgVolume * (1 - part))
+    IF arcgTuneGoes THEN arcgyLoud(1) = arcgTuneLoud * (1 - part)
+    IF arcgMusic > 0 THEN _SNDVOL arcgMusic, arcUnit!(arcgMusicLoud * arcgVolume * part)
+    IF part >= 1 THEN arcGoingEnds
+END SUB
+
+' Ends the music that goes, and the fade with it.
+SUB arcGoingEnds
+    IF arcgGoing > 0 THEN
+        _SNDSTOP arcgGoing
+        IF arcgGoingFile THEN _SNDCLOSE arcgGoing
+    END IF
+    arcgGoing = 0
+    IF arcgTuneGoes THEN arcgTuneGoes = 0: TuneStop
+    IF arcgFadeLong > 0 AND arcgMusic > 0 THEN _SNDVOL arcgMusic, arcUnit!(arcgMusicLoud * arcgVolume)
+    arcgFadeLong = 0
+END SUB
+
+' Plays a sound file on one side: a copy of its own, which is closed when it has ended.
+SUB arcPlayBeside (h AS LONG, loud AS SINGLE)
+    DIM i AS LONG, best AS LONG
+    FOR i = 1 TO 16
+        IF arcgCopies(i) > 0 THEN IF _SNDPLAYING(arcgCopies(i)) = 0 THEN _SNDCLOSE arcgCopies(i): arcgCopies(i) = 0
+        IF arcgCopies(i) = 0 THEN best = i
+    NEXT
+    IF best = 0 THEN EXIT SUB
+    arcgCopies(best) = _SNDCOPY(h)
+    IF arcgCopies(best) < 1 THEN arcgCopies(best) = 0: EXIT SUB
+    _SNDVOL arcgCopies(best), arcUnit!(loud)
+    _SNDBAL arcgCopies(best), arcgPan
+    _SNDPLAY arcgCopies(best)
+END SUB
+
+'--- chance ---
+
+' From 0 to below 1: RND, or the numbers of RandomSeed.
+FUNCTION arcRoll01#
+    IF arcgRandomOn = 0 THEN arcRoll01# = RND: EXIT FUNCTION
+    arcgRandomAt = arcgRandomAt * 48271# - 2147483647# * INT(arcgRandomAt * 48271# / 2147483647#)
+    arcRoll01# = (arcgRandomAt - 1) / 2147483647#
+END FUNCTION
+
+FUNCTION arcNoise! (x AS DOUBLE, y AS DOUBLE, seed AS LONG)
+    DIM ix AS _INTEGER64, iy AS _INTEGER64, a AS SINGLE, b AS SINGLE, u AS SINGLE, v AS SINGLE
+    IF ABS(x) > 1E+09 OR ABS(y) > 1E+09 THEN EXIT FUNCTION
+    ix = INT(x): iy = INT(y)
+    u = x - ix: v = y - iy
+    u = u * u * (3 - 2 * u): v = v * v * (3 - 2 * v)
+    a = arcGrid!(ix, iy, seed): a = a + (arcGrid!(ix + 1, iy, seed) - a) * u
+    b = arcGrid!(ix, iy + 1, seed): b = b + (arcGrid!(ix + 1, iy + 1, seed) - b) * u
+    arcNoise! = a + (b - a) * v
+END FUNCTION
+
+' A number from 0 to 1 that belongs to a point of the grid.
+FUNCTION arcGrid! (ix AS _INTEGER64, iy AS _INTEGER64, seed AS LONG)
+    DIM h AS _INTEGER64
+    h = (ix * 374761393 + iy * 668265263 + seed * 144269&&) AND &H7FFFFFFF
+    h = ((h XOR (h \ 8192)) * 1274126177) AND &H7FFFFFFF
+    h = ((h XOR (h \ 65536)) * 1103515245) AND &H7FFFFFFF
+    arcGrid! = (h XOR (h \ 32768)) / 2147483647#
+END FUNCTION
+
+'--- what is kept ---
+
+' Writes the text of a key into the file of the game, instead of the one it had.
+SUB arcKeep (key AS STRING, text AS STRING)
+    DIM f AS LONG, all AS STRING, row AS STRING, file AS STRING, was AS STRING, e AS LONG
+    arcgTableKnown = 0
+    file = arcSaveFile$(-1)
+    IF file = "" THEN EXIT SUB
+    was = arcSavedIn$(file)
+    TRY
+        IF _FILEEXISTS(was) THEN
+            f = FREEFILE
+            OPEN was FOR INPUT AS #f
+            DO UNTIL EOF(f)
+                LINE INPUT #f, row
+                IF arcIsRowOf%(row, key) = 0 AND row <> "" THEN all = all + row + CHR$(10)
+            LOOP
+            CLOSE #f
+        END IF
+        f = FREEFILE
+        OPEN file FOR OUTPUT AS #f
+        PRINT #f, all + arcgMark + arcSaveKey$(key) + "=" + arcSaveKey$(text)
+        CLOSE #f
+    CATCH e
+        ' a disk that cannot be written to does not stop the game
+        CLOSE #f
+    END TRY
+END SUB
+
+' The text of a key in the file of the game, and whether there is one.
+FUNCTION arcKept$ (key AS STRING, found AS LONG)
+    DIM f AS LONG, row AS STRING, file AS STRING, s AS STRING, i AS LONG, t AS STRING, e AS LONG
+    found = 0
+    file = arcSaveFile$(0)
+    IF file = "" THEN EXIT FUNCTION
+    file = arcSavedIn$(file)
+    IF _FILEEXISTS(file) = 0 THEN EXIT FUNCTION
+    f = FREEFILE
+    TRY
+        OPEN file FOR INPUT AS #f
+        DO UNTIL EOF(f)
+            LINE INPUT #f, row
+            IF arcIsRowOf%(row, key) THEN s = MID$(row, _INSTRREV(row, "=") + 1): found = -1
+        LOOP
+        CLOSE #f
+    CATCH e
+        ' a file that cannot be read counts as none
+        found = 0
+        CLOSE #f
+    END TRY
+    IF found = 0 THEN EXIT FUNCTION
+    ' the signs that arcSaveKey$ writes in another way
+    DO
+        i = INSTR(s, CHR$(1))
+        IF i = 0 THEN EXIT DO
+        t = t + LEFT$(s, i - 1)
+        SELECT CASE MID$(s, i + 1, 1)
+            CASE "A": t = t + CHR$(1)
+            CASE "J": t = t + CHR$(10)
+            CASE "M": t = t + CHR$(13)
+            CASE "E": t = t + "="
+        END SELECT
+        s = MID$(s, i + 2)
+    LOOP
+    arcKept$ = t + s
+END FUNCTION
+
+' What stands before the keys of a slot in the file: no key of a program starts so.
+FUNCTION arcSlotMark$ (slot AS LONG)
+    IF slot > 0 THEN arcSlotMark$ = CHR$(1) + "S" + _TOSTR$(slot) + CHR$(1) + "_"
+END FUNCTION
+
+' Whether a slot has rows in the file; with drop = -1 they are taken out.
+FUNCTION arcSlotRows% (slot AS LONG, drop AS LONG)
+    DIM f AS LONG, row AS STRING, file AS STRING, s AS STRING, all AS STRING, mine AS LONG, e AS LONG
+    IF slot < 0 THEN EXIT FUNCTION
+    file = arcSaveFile$(0)
+    IF file = "" THEN EXIT FUNCTION
+    s = arcSavedIn$(file)
+    IF _FILEEXISTS(s) = 0 THEN EXIT FUNCTION
+    f = FREEFILE
+    TRY
+        OPEN s FOR INPUT AS #f
+        s = arcSlotMark$(slot)
+        DO UNTIL EOF(f)
+            LINE INPUT #f, row
+            IF slot > 0 THEN mine = (LEFT$(row, LEN(s)) = s) ELSE mine = (row <> "" AND (LEFT$(row, 1) <> CHR$(1) OR INSTR("AJME", MID$(row, 2, 1)) > 0))
+            IF mine THEN arcSlotRows% = -1 ELSE IF row <> "" THEN all = all + row + CHR$(10)
+        LOOP
+        CLOSE #f
+        IF drop THEN
+            OPEN file FOR OUTPUT AS #f
+            PRINT #f, all;
+            CLOSE #f
+        END IF
+    CATCH e
+        CLOSE #f
+    END TRY
+END FUNCTION
+
+' The rows of a table of the best, "score name" with CHR$(9) between; it is read from the
+' file once.
+FUNCTION arcTable$ (table$)
+    DIM found AS LONG, key AS STRING
+    key = arcgTitle + CHR$(0) + table$
+    IF arcgTableKnown = 0 OR arcgTableOf <> key THEN
+        arcgMark = CHR$(1) + "H"
+        arcgTableText = arcKept$(table$, found)
+        arcgMark = ""
+        arcgTableOf = key: arcgTableKnown = -1
+    END IF
+    arcTable$ = arcgTableText
+END FUNCTION
+
+FUNCTION arcTableRow$ (s AS STRING, place AS LONG)
+    DIM p AS LONG, q AS LONG, i AS LONG
+    IF place < 1 OR place > 10 THEN EXIT FUNCTION
+    p = 1
+    FOR i = 1 TO place
+        q = INSTR(p, s, CHR$(10))
+        IF q = 0 THEN EXIT FUNCTION
+        IF i = place THEN arcTableRow$ = MID$(s, p, q - p)
+        p = q + 1
+    NEXT
+END FUNCTION

@@ -1,0 +1,19 @@
+in 0 62 250 562 1000
+out 0 438 750 938 1000
+inout 0 125 500 875 1000
+back 0 817 1088 1064 1000
+bounce 0 473 766 973 1000
+elastic 0 1-1
+outside 0 1
+left 1 0 0
+once 4
+often 6 21 26
+way 10 11 12 13 14 15 16 17 18 19
+round 0 1 2 3 0 1 2 3 0 1
+there 0 1 2 3 4 3 2 1 0 1
+done 21 0 0 20
+held-1 moved 25 ended 22 steps 4 26
+slow-1
+frame 2-1 0
+scenes title 1 play 8 end 17 title 29-1 0
+window 8:FF000000,FFFAFAF5 9:FF000000,FF000000 14:FFFAFAF5,FFFAFAF5 18:FF000000,FF000000 40:FFFAFAF5,FFFAFAF5

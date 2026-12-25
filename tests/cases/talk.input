@@ -1,0 +1,46 @@
+waitfile arcadebox_talk_2
+key enter
+waitfile arcadebox_talk_4
+key enter
+waitfile arcadebox_talk_5
+key enter
+waitfile arcadebox_talk_7
+key enter
+# the menu: up from the first line is the last one
+waitfile arcadebox_talk_9
+key up
+waitfile arcadebox_talk_10
+key up
+waitfile arcadebox_talk_11
+key right
+waitfile arcadebox_talk_12
+key left
+waitfile arcadebox_talk_13
+key enter
+# another key to jump with, and the old one no more
+waitfile arcadebox_talk_14
+key F2
+waitfile arcadebox_talk_15
+key space
+key F2
+# a name of four letters at the most
+waitfile arcadebox_talk_16
+key A
+waitfile arcadebox_talk_17
+key ฟ
+waitfile arcadebox_talk_18
+key backspace
+waitfile arcadebox_talk_19
+key b
+waitfile arcadebox_talk_20
+key c
+waitfile arcadebox_talk_21
+key d
+waitfile arcadebox_talk_22
+key e
+key backspace
+waitfile arcadebox_talk_23
+pad 0 1 1
+waitfile arcadebox_talk_24
+pad 0 1 0
+close

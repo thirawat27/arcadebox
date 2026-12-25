@@ -1,0 +1,17 @@
+text-1 [] x 0
+slots 9-1 5 70 1-1
+used-1-1 0-1 0
+cleared 0-1 1
+all stays 1
+places 1 2 0 10 0
+row 120 p12 30 p3 0 []
+easy 2 99.5 สม ชาย =-3 90
+whole letters 0
+empty 0 1 1000
+keys-1 space | h, pad a | arrowleft,pad left,a
+no file 0 1 0
+broken 0 0 4 0
+seed 14 9 39 58 47 54-1 0
+chance-1-1 0-1 []
+edges-1-1
+noise-1-1-1-1-1 0 0

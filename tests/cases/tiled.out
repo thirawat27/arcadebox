@@ -1,0 +1,36 @@
+-1  48 32 6 2 1 18 A"x" kinds 1 1 1 1 3 0 g 70 07 00| 70| drawn
+hero,,point 10 8 0 0 0 
+door,exit,box 32 8 10 6-1 level 2true
+way,,line 12 10 0 0 0 
+,gem,tile 18 8 8 8 0 7
+round,exit,ellipse 2 0 4 4 0 
+sign,,text 2 0 40 8 0 ไป
+ซ้าย
+ 3 0 0 12 10 12 15 14.5 15 0 0
+tile 3 22 12 8-1-1 0 0 0
+arcadebox_b.tmj same-1
+arcadebox_c.tmj same-1
+arcadebox_d.tmx same-1
+film-1 takes-1 0 0
+group-1  2 8 .5 .5-1-1 FF000000 FF1F502A FF1F502A FF721D22 FF721D22
+isometric 0 0 0 only orthogonal maps can be read
+infinite 0 0 0 it is infinite: turn that off in the properties of the map
+zstd 0 0 0 the layers are packed with zstd: choose zlib or CSV in the properties of the map
+short 0 0 0 a layer has not as many tiles as the map
+letters 0 0 0 a layer has a tile that is no number
+packed wrongly 0 0 0 a layer has not as many tiles as the map
+huge 0 0 0 it is too large
+negative 0 0 0 its size is wrong
+no tileset 0 0 0 there is no file "arcadebox_no.tsx"
+a drive 0 0 0 the file of a tileset is not beside the map
+cut 0 0 0 "arcadebox_a.tmj" cannot be read
+text 0 0 0 "arcadebox_a.tmj" cannot be read
+empty 0 0 0 "arcadebox_a.tmj" cannot be read
+another file 0 0 0 it is not a map of Tiled
+deep 0 0 0 "arcadebox_a.tmj" cannot be read
+xml cut 0 0 0 "arcadebox_a.tmj" cannot be read
+xml crossed 0 0 0 "arcadebox_a.tmj" cannot be read
+xml comment 0 0 0 "arcadebox_a.tmj" cannot be read
+no file 0 there is no file "arcadebox_none.tmj"
+no tiles-1  48
+after 2

@@ -1,13 +1,18 @@
 [package]
 name = "arcadebox"
-version = "0.4.0"
+version = "1.0.0"
 description = "2D games as plain BASIC statements: sprites, animation, maps, a camera, keys and game controllers, sounds, songs, a synthesizer, tracker tunes and saved scores"
 license = "MIT"
 repository = "https://github.com/thirawat27/arcadebox"
 homepage = "https://github.com/thirawat27/arcadebox"
 keywords = ["game", "sprites", "tilemap", "2d", "synth", "tracker"]
-qbnex = ">=2.6.2"
+qbnex = ">=2.7.0"
 abi = 1
 
 [modules]
 arcadebox = "bas/arcadebox.bas"
+arcadebox_thai = "bas/arcadebox_thai.bas"
+arcadebox_tiled = "bas/arcadebox_tiled.bas"
+
+[dependencies]
+siamtext = "^1.0.0"

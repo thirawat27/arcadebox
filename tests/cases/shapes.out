@@ -1,0 +1,13 @@
+boxes-1 circles 0-1 circle and box 0-1-1
+tilted-1 0-1 0-1 any 3 0 0
+bounce-1-1 2 19 29 0
+wall-1-1 0 18 28
+pairs 1-2 2-3 2-4 0 0
+line 1 4 0 0
+spread 0
+falls 20-1-1 59 0
+hill 24,35 32,35 40,27 48,19 56,19 64,19 72,27 80,35 88,35 96,35 air 0
+gentle 24,11 36,5 48,3 60,11 62,11 1
+ray-1 16 12-1 32 0 60-1 20-1 8
+sees 0-1 steps 11 3-1 8 8
+ways frames 40 frames 33 60 28 wet-1 60 28 wet 0

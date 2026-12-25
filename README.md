@@ -2,8 +2,8 @@
 
 2D games for [QBNex](https://github.com/thirawat27/QBNex) as plain BASIC statements: sprites,
 animation, tile maps, a camera, keys and game controllers, sounds, songs, a synthesizer and the
-tunes of a tracker, effects and saved scores. Written entirely in QBNex BASIC: one file, no
-native library, the same on Windows, Linux and macOS.
+tunes of a tracker, effects and saved scores. Written entirely in QBNex BASIC, with no native
+library, the same on Windows, Linux and macOS.
 
 [ภาษาไทย](README.th.md)
 
@@ -83,6 +83,7 @@ qb run examples/showcase.bas
   <tr>
     <td width="33%" align="center"><img src="docs/images/music.png" width="100%" alt="music"><br><b><a href="examples/music.bas">music</a></b><br>A tune, sounds made from numbers, and a piano on the keys</td>
     <td width="33%" align="center"><img src="docs/images/songs.png" width="100%" alt="songs"><br><b><a href="examples/songs.bas">songs</a></b><br>Three songs that keep their speed in slow motion</td>
+    <td width="33%" align="center"><img src="docs/images/quest.png" width="100%" alt="quest"><br><b><a href="examples/quest.bas">quest</a></b><br>A cave with dialogues, light and best times</td>
   </tr>
 </table>
 
@@ -168,12 +169,52 @@ also load from a text file. [The reference](docs/reference.md#the-synthesizer) h
 words, and [`examples/music.bas`](examples/music.bas) plays a tune with sounds and a piano on
 the keys.
 
+### Scenes, dialogues and light
+
+```basic
+SceneGo "title", "cut"
+DO WHILE GameOpen
+    IF SceneIs("title") THEN
+        IF GameMenu("Start|Leave", 80) = 1 THEN SceneGo "cave", "circle"
+    END IF
+    IF SceneIs("cave") THEN
+        IF SceneStarts THEN GameSay "It is dark in here ...", "Mira"
+        IF GameSaying = 0 THEN hero.MoveByKeys 2
+        CameraFollow hero, .1                      ' the camera glides after the hero
+        MapDraw: hero.Draw
+        GameLight hero.x, hero.y, 60: GameDark .9  ' all else is dark
+        GameHearts 4, 4, hero.life, 3
+        MapMini 250, 4, 64, 40                     ' the map in small
+    END IF
+LOOP
+```
+
+`GamePause`, `GameSpeed .3`, timers and gliding values are in the reference too, and so are maps of
+the editor [Tiled](https://www.mapeditor.org) (`'$IMPORT:'arcadebox_tiled'`, `MapTiled "cave.tmj"`), slopes, balls that bounce
+(`ball.Fall`, `ball.BounceOff`), sparks of your own, keys that the player chooses, saved games in
+slots, a table of the best, and chance that can be repeated.
+
+### With other packages
+
+`'$IMPORT:'arcadebox'` uses no other package. The module `arcadebox_thai` ends the lines of a
+dialogue between Thai words, with the word list of siamtext: `GameSay GameWords("...")`.
+[`examples/quest.bas`](examples/quest.bas) keeps its best times in a database of
+[tuplewood](https://github.com/thirawat27/tuplewood) and writes Thai dates with
+[siamtext](https://github.com/thirawat27/siamtext) (`qbit install siamtext tuplewood`), and a song
+sung by [lyricvox](https://github.com/thirawat27/lyricvox) is music for a game:
+
+```basic
+'$IMPORT:'lyricvox'
+SongScript "t120 l8 o4 A B | ลา ลา"
+IF SingToWav("song.wav") THEN GameMusic "song.wav"
+```
+
 ### Two players
 
 `"left2"`, `"fire2"` and so on are the second player, who has W A S D and the second
 controller: `hero.MoveByKeys 2, 2` or `hero.WalkAndJump 1.6, 5, .25, 2`.
 
-Make it yours
+### Make it yours
 
 ```basic
 GameBack GameColor("#203040")          ' the colour behind everything
@@ -189,14 +230,27 @@ is written wrong is shown at the foot of the window, such as `no picture "heor"`
 Every drawing statement of the language (`LINE`, `PSET`, `CIRCLE`, `_PUTIMAGE`) also works
 inside the loop, in pixels of the game.
 
+## Limits
+
+- Pixel graphics in 2D: no 3D, no shaders, no network and no tools to draw pictures or maps.
+- 60 frames a second at most. A game whose frame takes longer runs slower; it does not skip
+  frames.
+- At once: 400 pictures, 1,000 sparks and 600 dots of `Burst`, 64 lights, 32 texts of `PopText`.
+  What is more is left out; of the texts the oldest one goes.
+- Sprites are turned in 64 steps. They touch as boxes or circles, not pixel by pixel.
+- Maps of `MapRow` have one letter for a tile, so 255 kinds of tiles; maps of Tiled have no such
+  limit but must be orthogonal and not infinite.
+
 ## Layout of this repository
 
 | Path | |
 |---|---|
 | `bas/arcadebox.bas` | the module; every public statement has its comment there |
+| `bas/arcadebox_thai.bas` | Thai words for long texts, with siamtext |
+| `bas/arcadebox_tiled.bas` | maps of the editor Tiled |
 | `docs/` | the reference and the pictures |
-| `examples/` | `hello`, `platform`, `shooter`, `maze`, `songs`, `music` and `showcase` (everything) |
-| `tests/cases/` | programs with scripted keys, mouse and controller, and what they must print |
+| `examples/` | `hello`, `platform`, `shooter`, `maze`, `songs`, `music`, `quest` and `showcase` (everything) |
+| `tests/cases/` | programs with scripted keys, mouse and controller, and what they must print. `friends` and `checks` also need `qbit install siamtext lyricvox tuplewood qbtest` |
 
 The tests run with the QBNex conformance runner:
 `cargo run -p qbnex-conformance -- --cases <arcadebox>/tests/cases`.
