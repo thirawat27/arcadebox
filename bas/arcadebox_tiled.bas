@@ -178,7 +178,7 @@ END FUNCTION
 ' A number of a tile, which may be larger than a LONG; 0 when it is none.
 FUNCTION arcTileNumber~& (s AS STRING)
     DIM v AS DOUBLE
-    v = VAL(s)
+    v = arcFileNum#(s)
     IF v >= 1 AND v <= 4294967295# THEN arcTileNumber~& = v
 END FUNCTION
 
@@ -282,7 +282,7 @@ SUB arcReadSet (at AS LONG, folder AS STRING)
     arcgSetEdge(n) = arcWhole&(arcField$(node, "margin"), 0): arcgSetGap(n) = arcWhole&(arcField$(node, "spacing"), 0)
     arcgSetX(n) = 0: arcgSetY(n) = 0: arcgSetImg(n) = 0
     k = arcKid&(node, "tileoffset")
-    IF k THEN arcgSetX(n) = arcWithin!(VAL(arcField$(k, "x")), -4096, 4096): arcgSetY(n) = arcWithin!(VAL(arcField$(k, "y")), -4096, 4096)
+    IF k THEN arcgSetX(n) = arcWithin!(arcFileNum#(arcField$(k, "x")), -4096, 4096): arcgSetY(n) = arcWithin!(arcFileNum#(arcField$(k, "y")), -4096, 4096)
     count = arcWhole&(arcField$(node, "tilecount"), 0)
     IF first < 1 OR first > 1000000 OR arcgSetW(n) < 1 OR arcgSetH(n) < 1 OR arcgSetW(n) > 8192 OR arcgSetH(n) > 8192 OR arcgSetEdge(n) < 0 OR arcgSetGap(n) < 0 OR arcgSetEdge(n) > 8192 OR arcgSetGap(n) > 8192 OR count < 0 OR count > 1000000 THEN
         arcgProblem = "the numbers of a tileset are wrong": EXIT SUB
@@ -355,8 +355,8 @@ SUB arcReadSet (at AS LONG, folder AS STRING)
         arcgOwnFilm(k) = arcgFilmN + 1
         DO WHILE j
             id = arcWhole&(arcField$(j, "tileid"), -1)
-            IF id >= 0 AND id < count AND VAL(arcField$(j, "duration")) >= 1 AND till < 1E+08 THEN
-                till = till + arcWithin!(INT(VAL(arcField$(j, "duration"))), 1, 1E+07)
+            IF id >= 0 AND id < count AND arcFileNum#(arcField$(j, "duration")) >= 1 AND till < 1E+08 THEN
+                till = till + arcWithin!(INT(arcFileNum#(arcField$(j, "duration"))), 1, 1E+07)
                 arcgFilmN = arcgFilmN + 1
                 IF arcgFilmN > UBOUND(arcgFilmTile) THEN
                     REDIM _PRESERVE arcgFilmTile(arcgFilmN * 2 + 30) AS LONG
@@ -384,7 +384,7 @@ SUB arcReadLayers (node AS LONG, folder AS STRING, w AS LONG, h AS LONG, ox AS S
         IF what = "layer" THEN what = "tilelayer"
         IF what = "tilelayer" OR what = "objectgroup" OR what = "imagelayer" OR what = "group" THEN
             called = arcField$(i, "name")
-            lx = ox + VAL(arcField$(i, "offsetx")): ly = oy + VAL(arcField$(i, "offsety"))
+            lx = ox + arcFileNum#(arcField$(i, "offsetx")): ly = oy + arcFileNum#(arcField$(i, "offsety"))
             lpx = px * arcOr!(arcField$(i, "parallaxx"), 1): lpy = py * arcOr!(arcField$(i, "parallaxy"), 1)
             p = part * arcUnit!(arcOr!(arcField$(i, "opacity"), 1))
             hide = hidden OR (arcIsOn%(arcField$(i, "visible"), -1) = 0)
@@ -605,8 +605,8 @@ SUB arcTakeObject (o AS MapObject, i AS LONG)
     DIM n AS LONG, k AS LONG, id AS LONG, p AS LONG, s AS STRING, w AS STRING, q AS LONG
     n = arcgObjNode(i)
     o.arcAt = i: o.name = arcField$(n, "name"): o.kind = arcClass$(n)
-    o.x = arcgObjX(i) + VAL(arcField$(n, "x")): o.y = arcgObjY(i) + VAL(arcField$(n, "y"))
-    o.w = VAL(arcField$(n, "width")): o.h = VAL(arcField$(n, "height")): o.turn = VAL(arcField$(n, "rotation"))
+    o.x = arcgObjX(i) + arcFileNum#(arcField$(n, "x")): o.y = arcgObjY(i) + arcFileNum#(arcField$(n, "y"))
+    o.w = arcFileNum#(arcField$(n, "width")): o.h = arcFileNum#(arcField$(n, "height")): o.turn = arcFileNum#(arcField$(n, "rotation"))
     o.layer = arcgObjLayer(i): o.hidden = arcgObjHidden(i)
     o.shape = "box": o.pic = "": o.text = "": o.points = ""
     IF arcHas%(n, "ellipse") THEN o.shape = "ellipse"
@@ -626,12 +626,12 @@ SUB arcTakeObject (o AS MapObject, i AS LONG)
                 w = arcTake$(s, p)
                 q = INSTR(w, ",")
                 IF q = 0 THEN EXIT DO
-                arcAddPoint o, VAL(LEFT$(w, q - 1)), VAL(MID$(w, q + 1))
+                arcAddPoint o, arcFileNum#(LEFT$(w, q - 1)), arcFileNum#(MID$(w, q + 1))
             LOOP
         ELSE
             p = arcgNodeKid(k)
             DO WHILE p
-                arcAddPoint o, VAL(arcField$(p, "x")), VAL(arcField$(p, "y"))
+                arcAddPoint o, arcFileNum#(arcField$(p, "x")), arcFileNum#(arcField$(p, "y"))
                 p = arcgNodeNext(p)
             LOOP
         END IF
@@ -1024,16 +1024,28 @@ FUNCTION arcProp$ (node AS LONG, name$)
     LOOP
 END FUNCTION
 
+' The number in a text of the file; 0 for a &H number too long for a whole number, which
+' stops the game with error 6 in VAL.
+FUNCTION arcFileNum# (s AS STRING)
+    DIM i AS LONG
+    IF LEN(s) > 18 THEN
+        i = 1
+        DO WHILE i < LEN(s) AND (ASC(s, i) = 32 OR ASC(s, i) = 9): i = i + 1: LOOP
+        IF ASC(s, i) = 38 THEN EXIT FUNCTION
+    END IF
+    arcFileNum# = VAL(s)
+END FUNCTION
+
 FUNCTION arcWhole& (s AS STRING, otherwise AS LONG)
     DIM v AS DOUBLE
     arcWhole& = otherwise
     IF s = "" THEN EXIT FUNCTION
-    v = VAL(s)
+    v = arcFileNum#(s)
     IF ABS(v) < 1000000000# THEN arcWhole& = v
 END FUNCTION
 
 FUNCTION arcOr! (s AS STRING, otherwise AS SINGLE)
-    IF s = "" THEN arcOr! = otherwise ELSE arcOr! = VAL(s)
+    IF s = "" THEN arcOr! = otherwise ELSE arcOr! = arcFileNum#(s)
 END FUNCTION
 
 FUNCTION arcIsOn% (s AS STRING, otherwise AS LONG)

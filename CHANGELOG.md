@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A map, a tune or saved values in a file that another program has open no longer stop the game with an error: `MapLoad` and `TuneFile` give 0, and `GameLoad` gives the value for "nothing saved".
+- A `&H` number that is too long, in a map of Tiled, counts as 0; it stopped the game with error 6.
 
 ### Upgrading
 

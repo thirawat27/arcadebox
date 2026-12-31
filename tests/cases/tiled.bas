@@ -118,6 +118,12 @@ File "arcadebox_a.tmj", head$ + "'tilesets':[],'layers':[" + Ground$(plain$, "")
 _ECHO "no tiles" + STR$(MapTiled("arcadebox_a.tmj")) + " " + MapProblem$ + STR$(MapWidth)
 IF GameOpen THEN MapDraw: MapMini 0, 0, 10, 10
 MapClear: MapRow "xx": MapTile "x", "ten": _ECHO "after" + STR$(MapWidth)
+' numbers that are too long for VAL count as 0 and do not stop the game
+long$ = "&H11111111111111111"
+s$ = "<map orientation='orthogonal' width='1' height='1' tilewidth='8' tileheight='8'><tileset firstgid='1' tilewidth='8' tileheight='8' tilecount='1' columns='1'><tileoffset x='" + long$ + "' y='" + long$ + "'/><image source='arcadebox_tiled.png' width='16' height='16'/><tile id='0'><animation><frame tileid='0' duration='" + long$ + "'/></animation></tile></tileset>"
+s$ = s$ + "<objectgroup offsetx='" + long$ + "' offsety='" + long$ + "'><object id='1' name='long' x='3' y='4'><polygon points='0,0 " + long$ + ",4 1," + long$ + "'/></object></objectgroup></map>"
+File "arcadebox_d.tmx", s$
+_ECHO "long numbers" + STR$(MapTiled("arcadebox_d.tmx")) + " " + MapProblem$ + STR$(o.Find("long")) + STR$(o.x) + STR$(o.y) + " " + o.points
 KILL "arcadebox_a.tmj": KILL "arcadebox_b.tmj": KILL "arcadebox_c.tmj": KILL "arcadebox_d.tmx": KILL "arcadebox_tiled.tsx": KILL "arcadebox_tiled.png"
 SYSTEM
 
